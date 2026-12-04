@@ -208,6 +208,16 @@ final class MenuBuilder
             [
                 'type' => 'item',
                 'item' => new MenuItem(
+                    label: 'Contrato de trabajo',
+                    icon: 'bi-file-earmark-text',
+                    url: '/configuracion/contrato',
+                    permisos: ['configuracion.contrato'],
+                    description: 'Texto del contrato y datos sugeridos al contratar',
+                ),
+            ],
+            [
+                'type' => 'item',
+                'item' => new MenuItem(
                     label: 'Instituciones financieras',
                     icon: 'bi-bank2',
                     url: '/configuracion/instituciones-financieras',

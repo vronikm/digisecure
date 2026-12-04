@@ -18,6 +18,7 @@ use DigiSecure\Ficha\Application\RevisionAspiranteService;
 use DigiSecure\Ficha\Application\GenerarDeclaracionLealtadService;
 use DigiSecure\Ficha\Application\GenerarFormatoHuellasService;
 use DigiSecure\Ficha\Application\RecuperarFichaService;
+use DigiSecure\Ficha\Infrastructure\ContratoLaboralRepository;
 use DigiSecure\Ficha\Infrastructure\CroquisStorage;
 use DigiSecure\Ficha\Infrastructure\FichaRepository;
 use DigiSecure\Infrastructure\Persistence\PdoConnection;
@@ -427,6 +428,7 @@ final class FichaController
             'cursos' => $cursos,
             'googleMapsKey' => $this->googleMapsKey(),
             'postulacion' => $this->postulacionEnProceso($user, $ficha),
+            'contratoLaboral' => $this->contratoLaboral($user, $id),
         ]);
     }
 
@@ -452,6 +454,26 @@ final class FichaController
         }
 
         return ($postulacion !== null && $postulacion['estado'] !== 'contratado') ? $postulacion : null;
+    }
+
+    /**
+     * Datos laborales para la tarjeta "Contratacion" de la ficha. Solo para
+     * el personal que puede editar (llevan sueldo); null = no mostrar.
+     *
+     * @return array{datos: array<string, mixed>|null}|null
+     */
+    private function contratoLaboral(AuthenticatedUser $user, string $fichaId): ?array
+    {
+        if ($user->esAutoservicio() || !$user->tienePermiso('guardias.editar')) {
+            return null;
+        }
+        try {
+            $repo = $this->container->get(ContratoLaboralRepository::class);
+            return $repo instanceof ContratoLaboralRepository ? ['datos' => $repo->findPorFicha($fichaId)] : null;
+        } catch (\Throwable $e) {
+            $this->errorHandler->report($e);
+            return null;
+        }
     }
 
     private function aspiranteRepo(): ?AspiranteRepository
@@ -797,6 +819,7 @@ final class FichaController
                     'cursos' => $this->fichaRepo->getCursos($id),
                     'incumplimientos' => $incumplimientos,
                     'postulacion' => $this->postulacionEnProceso($user, $ficha),
+                    'contratoLaboral' => $this->contratoLaboral($user, $id),
                 ]);
             }
 

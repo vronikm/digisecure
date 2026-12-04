@@ -293,7 +293,43 @@ $pair = static fn(string $label, ?string $value, bool $mono = false) =>
     '<div style="margin-bottom: .85rem;"><div style="' . $ds_dt . '">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</div>'
     . '<div ' . ($mono ? 'class="ds-cell-mono"' : 'style="' . $ds_dd . '"') . '>'
     . htmlspecialchars($value !== null && $value !== '' ? $value : '-', ENT_QUOTES, 'UTF-8') . '</div></div>';
+$contratoLaboral = isset($contratoLaboral) && is_array($contratoLaboral) && $postulacion === null ? $contratoLaboral : null;
 ?>
+
+<?php if ($contratoLaboral !== null): ?>
+<?php $cl = $contratoLaboral['datos']; ?>
+<div class="ds-card" style="margin-bottom: 1.25rem;">
+    <div class="ds-card-header tone-success">
+        <span class="ds-card-mark"><i class="bi bi-briefcase"></i></span>
+        <div>
+            <div class="ds-card-title">Contratación</div>
+            <div class="ds-card-subtitle">Relación laboral, contrato de trabajo y aviso de entrada al IESS</div>
+        </div>
+    </div>
+    <div class="ds-card-body">
+        <?php if ($cl === null): ?>
+        <div class="ds-callout tone-warning ds-callout-accion">
+            <i class="bi bi-exclamation-circle"></i>
+            <div><strong>Faltan los datos de contratación</strong>Registra la fecha de ingreso, el cargo y el sueldo para generar el contrato y la hoja del IESS.</div>
+            <a href="<?= $view->url('/guardias/' . $fichaId . '/contratacion') ?>" class="ds-btn ds-btn-primary ds-btn-sm"><i class="bi bi-pencil"></i>Registrar datos</a>
+        </div>
+        <?php else: ?>
+        <dl class="ds-contrato-datos">
+            <div><dt>Fecha de ingreso</dt><dd><?= $e(date('d/m/Y', strtotime((string) $cl['fecha_ingreso']) ?: time())) ?></dd></div>
+            <div><dt>Cargo</dt><dd><?= $e((string) $cl['cargo']) ?></dd></div>
+            <div><dt>Sueldo mensual</dt><dd>USD <?= $e(number_format((float) $cl['sueldo'], 2, '.', ',')) ?></dd></div>
+            <div><dt>Jornada</dt><dd><?= (int) $cl['horas_semanales'] ?> h semanales</dd></div>
+            <div><dt>Contrato</dt><dd>Indefinido · prueba <?= (int) $cl['periodo_prueba_dias'] ?> días</dd></div>
+        </dl>
+        <div class="ds-contrato-acciones">
+            <a href="<?= $view->url('/guardias/' . $fichaId . '/contrato.pdf') ?>" class="ds-btn ds-btn-primary ds-btn-sm"><i class="bi bi-file-earmark-pdf"></i>Contrato de trabajo</a>
+            <a href="<?= $view->url('/guardias/' . $fichaId . '/aviso-iess.pdf') ?>" class="ds-btn ds-btn-outline ds-btn-sm"><i class="bi bi-file-earmark-medical"></i>Datos para el IESS</a>
+            <a href="<?= $view->url('/guardias/' . $fichaId . '/contratacion') ?>" class="ds-btn ds-btn-ghost ds-btn-sm"><i class="bi bi-pencil"></i>Corregir datos</a>
+        </div>
+        <?php endif ?>
+    </div>
+</div>
+<?php endif ?>
 
 <div class="row g-4">
     <!-- Datos personales -->

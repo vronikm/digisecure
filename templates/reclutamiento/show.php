@@ -372,9 +372,42 @@ $puedeRechazar = !in_array($estado, ['aprobado', 'descartado', 'contratado'], tr
             </div>
         </div>
         <?php endif ?>
+        <?php if ($puedeContratar): ?>
+        <?php $dc = $datosContratacion ?? []; ?>
+        <fieldset class="rc-contrato">
+            <legend><i class="bi bi-briefcase"></i>Datos de contratación</legend>
+            <p class="ds-cell-sub">Se usan en el contrato de trabajo y en la hoja para el aviso de entrada al IESS. Puedes corregirlos después desde la ficha.</p>
+            <?php if (!empty($errorContratacion)): ?>
+            <div class="ds-callout tone-danger" role="alert"><i class="bi bi-exclamation-triangle"></i><div><strong>Revisa los datos de contratación</strong><?= $e($errorContratacion) ?></div></div>
+            <?php endif ?>
+            <div class="ct-grid">
+                <div>
+                    <label class="form-label" for="ctFechaIngreso">Fecha de ingreso</label>
+                    <input type="date" id="ctFechaIngreso" name="fecha_ingreso" form="contratarForm" class="form-control" required value="<?= $e((string) ($dc['fecha_ingreso'] ?? '')) ?>">
+                </div>
+                <div>
+                    <label class="form-label" for="ctCargo">Cargo</label>
+                    <input type="text" id="ctCargo" name="cargo" form="contratarForm" class="form-control" required minlength="3" maxlength="120" value="<?= $e((string) ($dc['cargo'] ?? '')) ?>">
+                </div>
+                <div>
+                    <label class="form-label" for="ctSueldo">Sueldo mensual (USD)</label>
+                    <input type="text" id="ctSueldo" name="sueldo" form="contratarForm" class="form-control" required inputmode="decimal" placeholder="0.00" value="<?= $e((string) ($dc['sueldo'] ?? '')) ?>">
+                </div>
+                <div>
+                    <label class="form-label" for="ctHoras">Horas semanales</label>
+                    <input type="number" id="ctHoras" name="horas_semanales" form="contratarForm" class="form-control" required min="1" max="40" value="<?= $e((string) ($dc['horas_semanales'] ?? '40')) ?>">
+                </div>
+                <div>
+                    <label class="form-label" for="ctLugar">Lugar de trabajo</label>
+                    <input type="text" id="ctLugar" name="lugar_trabajo" form="contratarForm" class="form-control" maxlength="160" value="<?= $e((string) ($dc['lugar_trabajo'] ?? '')) ?>">
+                </div>
+            </div>
+            <p class="ds-cell-sub rc-contrato-nota"><i class="bi bi-info-circle"></i> Verifica que el sueldo no sea menor al salario básico unificado ni al mínimo sectorial vigente.</p>
+        </fieldset>
+        <?php endif ?>
         <div class="rc-actions">
             <?php if ($puedeContratar): ?>
-            <form method="POST" action="<?= $view->url('/reclutamiento/' . $id . '/contratar') ?>"
+            <form method="POST" action="<?= $view->url('/reclutamiento/' . $id . '/contratar') ?>" id="contratarForm"
                   data-confirm
                   data-confirm-title="Contratar aspirante"
                   data-confirm-text="El aspirante pasara a empleado, se quitara el acceso restringido de aspirante y su ficha quedara visible en Guardias."

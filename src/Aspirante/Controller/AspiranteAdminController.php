@@ -10,6 +10,8 @@ use DigiSecure\Aspirante\Application\NotificarAspiranteService;
 use DigiSecure\Aspirante\Infrastructure\AspiranteEventLogger;
 use DigiSecure\Aspirante\Infrastructure\AspiranteRepository;
 use DigiSecure\Aspirante\Infrastructure\VerificationMailer;
+use DigiSecure\Ficha\Application\Contrato\ContratoLaboralService;
+use DigiSecure\Ficha\Domain\Contrato\DatosContratacion;
 use DigiSecure\Ficha\Infrastructure\CroquisStorage;
 use DigiSecure\Kernel\Config\Config;
 use DigiSecure\Kernel\Http\FlashBag;
@@ -59,6 +61,7 @@ final class AspiranteAdminController
         private readonly AuditLogger $audit,
         private readonly Config $config,
         private readonly NotificarAspiranteService $avisos,
+        private readonly ContratoLaboralService $contratoLaboral,
     ) {
     }
 
@@ -110,14 +113,25 @@ final class AspiranteAdminController
             ], Response::STATUS_NOT_FOUND);
         }
 
+        return $this->renderShow($request, $csrf, $aspirante);
+    }
+
+    /**
+     * @param array<string, mixed>       $aspirante
+     * @param array<string, string>|null $datosContratacion lo que escribio el usuario (si hubo error)
+     */
+    private function renderShow(Request $request, CsrfGuard $csrf, array $aspirante, ?array $datosContratacion = null, ?string $errorContratacion = null): Response
+    {
         return $this->view->response('reclutamiento/show', [
-            'user'        => $user,
+            'user'        => $request->attribute('auth_user'),
             'csrfToken'   => $csrf->token(),
             'currentPath' => $request->path,
             'aspirante'   => $aspirante,
             'ficha'       => $this->buildFichaRevision($aspirante),
             'puedeEditar' => ActualizarAspiranteService::esEditable($aspirante),
-        ]);
+            'datosContratacion' => $datosContratacion ?? $this->contratoLaboral->valoresFormulario(null, date('Y-m-d')),
+            'errorContratacion' => $errorContratacion,
+        ], $errorContratacion !== null ? 422 : 200);
     }
 
     public function edit(Request $request, CsrfGuard $csrf, string $id): Response
@@ -343,8 +357,22 @@ final class AspiranteAdminController
         /** @var AuthenticatedUser $user */
         $user = $request->attribute('auth_user');
 
+        $input = [];
+        foreach (['fecha_ingreso', 'cargo', 'sueldo', 'horas_semanales', 'lugar_trabajo'] as $campo) {
+            $input[$campo] = trim((string) $request->post($campo, ''));
+        }
         try {
-            $this->service->contratar($id, $user->tenantId, $user->id, $request->clientIp());
+            $datos = DatosContratacion::desdeFormulario($input, date('Y-m-d'));
+        } catch (DomainException $e) {
+            $aspirante = $this->repo->findDetalle($id);
+            if ($aspirante === null) {
+                return $this->notFound($request, $csrf);
+            }
+            return $this->renderShow($request, $csrf, $aspirante, $input, $e->getMessage());
+        }
+
+        try {
+            $this->service->contratar($id, $user->tenantId, $user->id, $request->clientIp(), $datos);
             $this->flash->success('Aspirante contratado: ahora consta como empleado en Guardias. ' . ($this->avisos->contratado($id)
                 ? 'Le enviamos un correo de bienvenida.'
                 : 'No se pudo enviar el correo de bienvenida; avísale por otro medio.'));

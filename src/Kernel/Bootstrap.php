@@ -638,6 +638,7 @@ final class Bootstrap
                 new \DigiSecure\Expediente\Application\RecalcularProgresoExpediente(
                     $c->get(\DigiSecure\Expediente\Infrastructure\ExpedienteRepository::class),
                 ),
+                $c->get(\DigiSecure\Ficha\Infrastructure\ContratoLaboralRepository::class),
             ),
         );
         // Canal de email compartido + mailers SÍNCRONOS para correos
@@ -905,6 +906,11 @@ final class Bootstrap
         // PDFs de guardia (Fase 6)
         $router->get('/guardias/{id}/declaracion-lealtad.pdf', [FichaController::class, 'descargarDeclaracionLealtad'], name: 'fichas.pdf.declaracion', permission: 'guardias.ver');
         $router->get('/guardias/{id}/formato-huellas.pdf', [FichaController::class, 'descargarFormatoHuellas'], name: 'fichas.pdf.huellas', permission: 'guardias.ver');
+        // Contratacion laboral: datos, contrato y aviso de entrada al IESS (llevan sueldo y cedula).
+        $router->get('/guardias/{id}/contratacion', [\DigiSecure\Ficha\Controller\ContratoController::class, 'formulario'], name: 'contrato.datos', permission: 'guardias.editar');
+        $router->post('/guardias/{id}/contratacion', [\DigiSecure\Ficha\Controller\ContratoController::class, 'guardar'], name: 'contrato.datos.guardar', permission: 'guardias.editar');
+        $router->get('/guardias/{id}/contrato.pdf', [\DigiSecure\Ficha\Controller\ContratoController::class, 'contratoPdf'], name: 'contrato.pdf', permission: 'guardias.editar');
+        $router->get('/guardias/{id}/aviso-iess.pdf', [\DigiSecure\Ficha\Controller\ContratoController::class, 'avisoIessPdf'], name: 'contrato.iess', permission: 'guardias.editar');
 
         // Expediente documental (Fase 2)
         $router->get('/expedientes', [ExpedienteController::class, 'index'], name: 'expedientes.index', permission: 'expedientes.ver');
@@ -966,6 +972,8 @@ final class Bootstrap
         $router->post('/notificaciones/{id}/retry', [NotificacionController::class, 'retry'], name: 'notificaciones.retry', permission: 'notificaciones.gestionar');
 
         // Configuración — Tipos de documento (Fase 8)
+        $router->get('/configuracion/contrato', [\DigiSecure\Ficha\Controller\ContratoController::class, 'configuracion'], name: 'contrato.config', permission: 'configuracion.contrato');
+        $router->post('/configuracion/contrato', [\DigiSecure\Ficha\Controller\ContratoController::class, 'guardarConfiguracion'], name: 'contrato.config.guardar', permission: 'configuracion.contrato');
         $router->get('/configuracion/documentos', [DocumentoTipoController::class, 'index'], name: 'doctipo.index', permission: 'configuracion.documentos');
         $router->get('/configuracion/documentos/nuevo', [DocumentoTipoController::class, 'create'], name: 'doctipo.create', permission: 'configuracion.documentos');
         $router->post('/configuracion/documentos', [DocumentoTipoController::class, 'store'], name: 'doctipo.store', permission: 'configuracion.documentos');

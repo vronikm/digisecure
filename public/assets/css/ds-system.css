@@ -2971,3 +2971,24 @@ html.ds-visor-abierto body { overflow: hidden; }
 .ds-devolver-pie { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-top: .6rem; }
 @media (max-width: 575.98px) { .ds-devolver-pie .ds-btn { width: 100%; justify-content: center; } }
 .ds-devolver .ds-cell-sub { display: block; font-size: .82rem; line-height: 1.45; color: #5f7288; }
+
+/* Datos de contratacion (Reclutamiento -> Contratar) */
+.rc-contrato { border: 1px solid rgba(5,150,105,.22); border-radius: 12px; padding: .9rem 1rem 1rem; margin: 0 0 1rem; background: rgba(5,150,105,.03); }
+.rc-contrato legend { float: none; width: auto; font-size: .95rem; font-weight: 700; padding: 0 .35rem; margin: 0; display: flex; align-items: center; gap: .4rem; color: #0f172a; }
+.rc-contrato legend i { color: #059669; }
+.rc-contrato > .ds-cell-sub { margin: .2rem 0 .8rem; }
+.rc-contrato .ds-callout { margin-bottom: .8rem; }
+.rc-contrato-nota { margin: .7rem 0 0; }
+
+/* Configuracion -> Contrato de trabajo / Datos de contratacion */
+.ct-variables { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .35rem; }
+.ct-variables li { display: flex; flex-wrap: wrap; gap: .15rem .6rem; align-items: baseline; font-size: .82rem; color: #5f7288; }
+.ct-variables code { font-size: .78rem; color: #1d4ed8; background: #f1f5fb; padding: .05rem .35rem; border-radius: 5px; }
+.ct-texto { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .84rem; line-height: 1.5; min-height: 520px; }
+.ct-acciones { display: flex; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; margin: 1.25rem 0 .5rem; }
+@media (max-width: 575.98px) { .ct-acciones .ds-btn { width: 100%; justify-content: center; } }
+.ds-contrato-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem 1.25rem; margin: 0; }
+.ds-contrato-datos dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #5f7288; font-weight: 600; }
+.ds-contrato-datos dd { margin: .15rem 0 0; font-weight: 600; color: #0f172a; }
+.ds-contrato-acciones { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+.ct-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .9rem 1rem; }

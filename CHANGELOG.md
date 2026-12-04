@@ -1,6 +1,37 @@
 # DigiSecure — Changelog
 
-Estado actual: **Phase 18.1** · 37 migraciones · 210/210 tests verdes.
+Estado actual: **Phase 18.2** · 38 migraciones · 240/240 tests verdes.
+
+---
+
+## Contratación laboral: contrato de trabajo y datos para el IESS (2026-12-04)
+
+**Problema:** contratar solo cambiaba el rol. No se guardaba fecha de ingreso, cargo, sueldo ni jornada, así que no había contrato ni datos para el aviso de entrada al IESS.
+
+**Decisiones del usuario:** modelo base de contrato editable; el sueldo se escribe al contratar.
+
+1. **Migración 038 (`038_contratacion_laboral.sql`):**
+   - `contratos_laborales`: un registro por ficha con fecha de ingreso, cargo, sueldo, horas semanales, tipo (indefinido), periodo de prueba (90 días) y lugar de trabajo.
+   - `contrato_configuracion`: por empresa, representante legal, valores sugeridos y texto del contrato (`NULL` = modelo base).
+   - Permiso `configuracion.contrato` para `admin_tenant` y `superadmin`.
+   - Solo agrega tablas y un permiso.
+2. **Contratar (Reclutamiento):**
+   - El bloque "Datos de contratación" pide fecha de ingreso, cargo, sueldo, horas y lugar, precargados con los valores sugeridos.
+   - Se validan (`DatosContratacion`); si hay errores se vuelve a mostrar con lo escrito.
+   - Se guardan en la misma transacción que la contratación.
+3. **Ficha del empleado:**
+   - La tarjeta "Contratación" muestra los datos con los botones **Contrato de trabajo**, **Datos para el IESS** y **Corregir datos**.
+   - Si faltan (por ejemplo, guardias importados), ofrece registrarlos en `/guardias/{id}/contratacion`.
+   - No se permite con la ficha de un aspirante en proceso.
+   - Todo exige `guardias.editar` (lleva sueldo y cédula) y está cerrado al portal del guardia.
+4. **Configuración → Contrato de trabajo:**
+   - Representante legal, valores sugeridos y el texto con variables `{{empresa.ruc}}`, `{{contrato.sueldo_letras}}`, etc.
+   - Rechaza variables desconocidas o llaves mal cerradas, y permite restaurar el modelo base.
+   - Aviso: el modelo base debe revisarlo el abogado de la empresa.
+5. **PDF** (generados bajo demanda, cada descarga auditada):
+   - Contrato con el sueldo en letras (`MontoEnLetras`). El párrafo final siempre queda en la misma página que las firmas.
+   - Hoja "Datos para el aviso de entrada al IESS" con empleador, trabajador y relación laboral.
+6. **Pruebas:** 240/240 (validación, montos, número en letras, plantilla). QA aislada del flujo completo: configuración, errores conservando datos, contratación, PDF, registro desde la ficha y bloqueo del guardia.
 
 ---
 

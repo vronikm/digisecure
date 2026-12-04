@@ -6,6 +6,8 @@ namespace DigiSecure\Aspirante\Application;
 
 use DigiSecure\Aspirante\Infrastructure\AspiranteRepository;
 use DigiSecure\Expediente\Application\RecalcularProgresoExpediente;
+use DigiSecure\Ficha\Domain\Contrato\DatosContratacion;
+use DigiSecure\Ficha\Infrastructure\ContratoLaboralRepository;
 use DigiSecure\Infrastructure\Persistence\PdoConnection;
 use DigiSecure\Security\Audit\AuditLogger;
 use DigiSecure\Security\Auth\AuthenticatedUser;
@@ -36,6 +38,7 @@ final class GestionarAspirantesService
         private readonly AuditLogger $audit,
         private readonly string $rolAprobacionCodigo = '',
         private readonly ?RecalcularProgresoExpediente $progreso = null,
+        private readonly ?ContratoLaboralRepository $contratos = null,
     ) {
     }
 
@@ -44,8 +47,11 @@ final class GestionarAspirantesService
      *
      * @return string ID del usuario creado.
      */
-    public function contratar(string $aspiranteId, string $tenantId, string $adminId, string $ip): string
+    public function contratar(string $aspiranteId, string $tenantId, string $adminId, string $ip, ?DatosContratacion $datos = null): string
     {
+        if ($this->contratos !== null && $datos === null) {
+            throw new DomainException('Faltan los datos de contratación (fecha de ingreso, cargo y sueldo).');
+        }
         $a = $this->repo->findDetalle($aspiranteId);
         if ($a === null) {
             throw new DomainException('Aspirante no encontrado.');
@@ -73,6 +79,8 @@ final class GestionarAspirantesService
         $now = Clock::nowString();
         $usuarioExistente = ($a['usuario_id'] ?? null) !== null ? (string) $a['usuario_id'] : null;
         $this->validarListoParaContratacion($usuarioExistente);
+        $fichaContratada = $usuarioExistente !== null ? $this->repo->findFichaDeUsuario($usuarioExistente) : null;
+        $fichaContratadaId = $fichaContratada !== null ? (string) $fichaContratada['id'] : null;
 
         $rolCodigo = $this->rolAprobacionCodigo;
         $roleId = $rolCodigo !== '' ? $this->repo->buscarRolId($rolCodigo, $tenantDestino) : null;
@@ -87,7 +95,7 @@ final class GestionarAspirantesService
             // PROMOVER: el aspirante ya validó su correo y tiene una cuenta
             // restringida. Contratar levanta el confinamiento (quita el rol
             // 'aspirante') y le asigna el rol operativo si esta configurado.
-            $this->db->transactional(function () use ($usuarioExistente, $tenantDestino, $roleId, $adminId, $now, $aspiranteId): void {
+            $this->db->transactional(function () use ($usuarioExistente, $tenantDestino, $roleId, $adminId, $now, $aspiranteId, $fichaContratadaId, $datos): void {
                 $this->repo->quitarRolesPorCodigo($usuarioExistente, 'aspirante');
                 $rolAspirante = $this->repo->buscarRolId('aspirante', $tenantDestino);
                 if ($rolAspirante !== null) {
@@ -101,6 +109,10 @@ final class GestionarAspirantesService
                 // empleado aparezca en Empleados/Guardias de esa empresa.
                 $this->repo->moverUsuarioYFichasATenant($usuarioExistente, $tenantDestino);
                 $this->repo->marcarContratado($aspiranteId, $usuarioExistente, $tenantDestino, $adminId, $now);
+                // Datos laborales (contrato e IESS) en la misma transaccion.
+                if ($this->contratos !== null && $datos !== null && $fichaContratadaId !== null) {
+                    $this->contratos->guardar($tenantDestino, $fichaContratadaId, $aspiranteId, $datos->aFila(), $adminId);
+                }
             });
 
             $this->audit->log(
@@ -108,7 +120,11 @@ final class GestionarAspirantesService
                 $adminId,
                 'aspirante',
                 $aspiranteId,
-                detalles: ['usuario_id' => $usuarioExistente, 'accion' => 'promovido', 'tenant_destino' => $tenantDestino, 'rol' => $roleId !== null ? $rolCodigo : null],
+                detalles: [
+                    'usuario_id' => $usuarioExistente, 'accion' => 'promovido', 'tenant_destino' => $tenantDestino,
+                    'rol' => $roleId !== null ? $rolCodigo : null,
+                    'fecha_ingreso' => $datos?->fechaIngreso, 'cargo' => $datos?->cargo,
+                ],
                 ip: $ip,
             );
 
