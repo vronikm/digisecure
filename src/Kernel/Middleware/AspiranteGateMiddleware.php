@@ -38,6 +38,7 @@ final class AspiranteGateMiddleware implements MiddlewareInterface
     private const PATRONES = [
         '#^/guardias/[A-Za-z0-9_-]+$#',
         '#^/guardias/[A-Za-z0-9_-]+/editar$#',
+        '#^/guardias/[A-Za-z0-9_-]+/revision$#',
         '#^/guardias/[A-Za-z0-9_-]+/expediente$#',
         '#^/guardias/[A-Za-z0-9_-]+/(croquis|foto)$#',
         '#^/expedientes/[A-Za-z0-9_-]+/documento/[A-Za-z0-9_-]+$#',

@@ -38,6 +38,7 @@ final class AspiranteGateMiddlewareTest extends TestCase
         yield 'detalle de documento' => ['/expedientes/documento/sut1_doc'];
         yield 'descargar documento' => ['/expedientes/documento/sut1_doc/descargar'];
         yield 'visor del documento' => ['/expedientes/documento/sut1_doc/ver'];
+        yield 'enviar su ficha a revision' => ['/guardias/sut1_abc/revision'];
     }
 
     #[Test]
@@ -55,6 +56,8 @@ final class AspiranteGateMiddlewareTest extends TestCase
         yield 'revisar documento' => ['/expedientes/documento/sut1_doc/revisar'];
         yield 'reclutamiento' => ['/reclutamiento'];
         yield 'dashboard' => ['/dashboard'];
+        yield 'devolver ficha (solo personal)' => ['/guardias/sut1_abc/devolver'];
+        yield 'completar ficha (solo personal)' => ['/guardias/sut1_abc/completar'];
         yield 'ver con sufijo' => ['/expedientes/documento/sut1_doc/ver/otra'];
     }
 

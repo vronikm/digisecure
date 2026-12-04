@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DigiSecure\Ficha\Controller;
 
+use DigiSecure\Aspirante\Application\NotificarAspiranteService;
 use DigiSecure\Aspirante\Infrastructure\AspiranteRepository;
 use DigiSecure\Ficha\Domain\Enum\EstadoFicha;
 use DigiSecure\Ficha\Domain\Enum\TipoFicha;
@@ -12,6 +13,8 @@ use DigiSecure\Ficha\Application\CompletarFichaService;
 use DigiSecure\Ficha\Application\CrearFichaService;
 use DigiSecure\Ficha\Application\EliminarFichaService;
 use DigiSecure\Ficha\Application\EnviarRevisionFichaService;
+use DigiSecure\Ficha\Application\DevolverFichaService;
+use DigiSecure\Ficha\Application\RevisionAspiranteService;
 use DigiSecure\Ficha\Application\GenerarDeclaracionLealtadService;
 use DigiSecure\Ficha\Application\GenerarFormatoHuellasService;
 use DigiSecure\Ficha\Application\RecuperarFichaService;
@@ -611,6 +614,9 @@ final class FichaController
                 ? $this->buildExpedienteResumen($id)
                 : null,
             'expedienteUrl' => '/guardias/' . $id . '/expediente',
+            'revisionAspirante' => $user->esAspiranteGuardia()
+                ? $this->revisionAspiranteService()->estado($ficha)
+                : null,
         ]);
     }
 
@@ -705,6 +711,23 @@ final class FichaController
         /** @var AuthenticatedUser $user */
         $user = $request->attribute('auth_user');
 
+        // El aspirante entrega su propia ficha: solo con todo cargado y nada rechazado.
+        if ($user->esAspiranteGuardia()) {
+            if (!$this->aspirantePuedeAccederFichaId($user, $id)) {
+                return $this->view->response('errors/404', [], 404);
+            }
+            try {
+                $this->revisionAspiranteService()->enviar($id, $user->id, $request->clientIp());
+                $this->flash->success(
+                    'Talento Humano revisará tu ficha y tus documentos. Te avisaremos por correo si debes corregir algo.',
+                    'Ficha enviada a revisión',
+                );
+            } catch (DomainException $e) {
+                $this->flash->error($e->getMessage(), 'Aún no puedes enviar tu ficha');
+            }
+            return Response::redirect($this->securePath($request, "/guardias/{$id}/editar"));
+        }
+
         try {
             $this->enviarRevisionService()->execute($id, $user->id, $request->clientIp());
             $this->flash->success('Ficha enviada a revision correctamente.');
@@ -713,6 +736,35 @@ final class FichaController
             $this->flash->error($e->getMessage(), 'No se pudo enviar la ficha a revision');
             return Response::redirect($this->securePath($request, "/guardias/{$id}"));
         }
+    }
+
+    /**
+     * Talento Humano devuelve la ficha al aspirante con observaciones
+     * (EN_REVISION -> BORRADOR) y se le avisa por correo.
+     */
+    public function devolver(Request $request, CsrfGuard $csrf, string $id): Response
+    {
+        /** @var AuthenticatedUser $user */
+        $user = $request->attribute('auth_user');
+        if ($user->esAutoservicio()) {
+            return $this->view->response('errors/404', [], 404);
+        }
+
+        try {
+            $observaciones = $this->devolverService()->execute(
+                $id,
+                (string) $request->post('observaciones', ''),
+                $user->id,
+                $request->clientIp(),
+            );
+            $this->flash->success($this->avisosAspirante()->fichaDevuelta($id, $observaciones)
+                ? 'El aspirante verá tus observaciones en su ficha y le enviamos un correo para que la corrija.'
+                : 'El aspirante verá tus observaciones en su ficha. No se pudo enviar el correo; avísale por otro medio.', 'Ficha devuelta');
+        } catch (DomainException $e) {
+            $this->flash->error($e->getMessage(), 'No se pudo devolver la ficha');
+        }
+
+        return Response::redirect($this->securePath($request, "/guardias/{$id}"));
     }
 
     // ======================== COMPLETAR ========================
@@ -1358,6 +1410,33 @@ final class FichaController
         $service = $this->container->get(EnviarRevisionFichaService::class);
         if (!$service instanceof EnviarRevisionFichaService) {
             throw new \RuntimeException('No se pudo resolver EnviarRevisionFichaService.');
+        }
+        return $service;
+    }
+
+    private function revisionAspiranteService(): RevisionAspiranteService
+    {
+        $service = $this->container->get(RevisionAspiranteService::class);
+        if (!$service instanceof RevisionAspiranteService) {
+            throw new \RuntimeException('No se pudo resolver RevisionAspiranteService.');
+        }
+        return $service;
+    }
+
+    private function devolverService(): DevolverFichaService
+    {
+        $service = $this->container->get(DevolverFichaService::class);
+        if (!$service instanceof DevolverFichaService) {
+            throw new \RuntimeException('No se pudo resolver DevolverFichaService.');
+        }
+        return $service;
+    }
+
+    private function avisosAspirante(): NotificarAspiranteService
+    {
+        $service = $this->container->get(NotificarAspiranteService::class);
+        if (!$service instanceof NotificarAspiranteService) {
+            throw new \RuntimeException('No se pudo resolver NotificarAspiranteService.');
         }
         return $service;
     }

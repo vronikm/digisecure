@@ -675,6 +675,27 @@ final class Bootstrap
             ),
         );
 
+        // Avisos por correo al aspirante/guardia (documento rechazado, ficha
+        // devuelta, contratacion, cierre). Sincronos, nunca rompen la accion.
+        $container->singleton(
+            \DigiSecure\Aspirante\Infrastructure\AvisosAspiranteMailer::class,
+            fn(Container $c) => new \DigiSecure\Aspirante\Infrastructure\AvisosAspiranteMailer(
+                $c->get(\DigiSecure\Notification\Infrastructure\Channel\EmailChannel::class),
+                "{$this->rootPath}/var/logs/avisos.log",
+                "{$this->rootPath}/public/assets/img/logoGemeseg.png",
+                $c->get(Config::class)->string('app.env', 'production') !== 'production',
+            ),
+        );
+        $container->singleton(
+            \DigiSecure\Aspirante\Application\NotificarAspiranteService::class,
+            static fn(Container $c) => new \DigiSecure\Aspirante\Application\NotificarAspiranteService(
+                $c->get(\DigiSecure\Aspirante\Infrastructure\AspiranteRepository::class),
+                $c->get(\DigiSecure\Aspirante\Infrastructure\AvisosAspiranteMailer::class),
+                $c->get(ErrorHandler::class),
+                $c->get(Config::class)->string('app.url', ''),
+            ),
+        );
+
         // 14. Router con rutas registradas
         $router = new Router();
         $this->registerRoutes($router, $config);
@@ -876,6 +897,7 @@ final class Bootstrap
         $router->get('/guardias/{id}/editar', [FichaController::class, 'edit'], name: 'fichas.edit', permission: 'guardias.editar');
         $router->post('/guardias/{id}/editar', [FichaController::class, 'update'], name: 'fichas.update', permission: 'guardias.editar');
         $router->post('/guardias/{id}/revision', [FichaController::class, 'enviarRevision'], name: 'fichas.revision', permission: 'guardias.editar');
+        $router->post('/guardias/{id}/devolver', [FichaController::class, 'devolver'], name: 'fichas.devolver', permission: 'guardias.editar');
         $router->post('/guardias/{id}/completar', [FichaController::class, 'completar'], name: 'fichas.completar', permission: 'guardias.editar');
         $router->post('/guardias/{id}/eliminar', [FichaController::class, 'destroy'], name: 'fichas.destroy', permission: 'guardias.eliminar');
         $router->post('/guardias/{id}/recuperar', [FichaController::class, 'recover'], name: 'fichas.recover', permission: 'guardias.eliminar');

@@ -1,6 +1,37 @@
 # DigiSecure — Changelog
 
-Estado actual: **Phase 18.1** · 37 migraciones · 199/199 tests verdes.
+Estado actual: **Phase 18.1** · 37 migraciones · 210/210 tests verdes.
+
+---
+
+## Entrega de la ficha del aspirante y avisos por correo (2026-12-04)
+
+**Problema:**
+- El aspirante no tenía forma de decir "ya terminé"; el personal debía adivinar cuándo revisar.
+- Si algo estaba mal, no había cómo devolverle la ficha con observaciones.
+- El aspirante no se enteraba por correo de rechazos de documentos, de su contratación ni del cierre de su postulación.
+
+**Solución:**
+
+1. **Enviar a revisión (aspirante):**
+   - Al editar su ficha ve el panel "Entrega de tu ficha" con una lista: documentos obligatorios cargados (X de Y) y documentos rechazados o vencidos por reemplazar.
+   - El botón solo se habilita cuando todo está cargado y nada está rechazado ni vencido.
+   - El servidor vuelve a validar (`RevisionAspiranteService::enviar`) y usa `EnviarRevisionFichaService` (BORRADOR → EN_REVISION, auditoría `ficha.enviar_revision`).
+   - Reutiliza la ruta `POST /guardias/{id}/revision`, ahora permitida al aspirante solo para su propia ficha (`AspiranteGateMiddleware` y `AuthorizationMiddleware::permiteFlujoAspirante`).
+   - Con la ficha en revisión o aprobada, el panel lo indica.
+2. **Devolver al aspirante (personal):**
+   - En el detalle de una ficha de aspirante EN_REVISION aparece el bloque desplegable "Devolver la ficha al aspirante", con observaciones obligatorias (10 a 2000 caracteres).
+   - `DevolverFichaService` la pasa a BORRADOR y registra `ficha.devuelta` en la auditoría con las observaciones.
+   - Ruta `POST /guardias/{id}/devolver` (permiso `guardias.editar`), cerrada al autoservicio.
+   - El aspirante ve las observaciones de la última devolución en su ficha hasta que la reenvía (`FichaRepository::ultimaDevolucionVigente`). Se leen de la auditoría, sin migración.
+3. **Correos al aspirante** (`AvisosAspiranteMailer` + `NotificarAspiranteService`, envío síncrono con el logo):
+   - documento rechazado (con el motivo);
+   - ficha devuelta (con las observaciones);
+   - contratado (invita a entrar al portal del empleado);
+   - postulación cerrada (solo si verificó su correo).
+   - Los correos no incluyen cédula, datos bancarios ni archivos (LOPDP).
+   - Si el envío falla, la acción del personal sigue válida, se registra en `var/logs/avisos.log` y el aviso en pantalla lo dice ("avísale por otro medio").
+4. **Pruebas:** 210/210 tests (reglas de entrega, normalización de observaciones, texto del correo, rutas del aspirante). QA en entorno aislado del flujo completo: enviar con pendientes (bloqueado en pantalla y en el servidor), enviar, devolver (validación de texto corto, observaciones escapadas en la vista), rechazo de documento, descarte y contratación con sus correos, y vista de celular.
 
 ---
 

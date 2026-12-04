@@ -944,6 +944,9 @@ $croquisImagenUrl = $currentFichaId !== '' && $croquisArchivoId !== '' && $formC
 <?php if ($formSuccessMessage !== ''): ?>
 <div class="alert alert-success"><i class="bi bi-check-circle me-2"></i><?= $e($formSuccessMessage) ?></div>
 <?php endif ?>
+<?php if (!empty($revisionAspirante) && $formIsAspirante): ?>
+<?php require __DIR__ . '/_revision_aspirante.php'; ?>
+<?php endif ?>
 
 <div class="row g-4">
     <div class="col-xl-8">

@@ -62,6 +62,40 @@ final class FichaRepository extends BaseRepository
     }
 
     /**
+     * Observaciones de la ULTIMA devolucion de la ficha al aspirante, solo si
+     * sigue vigente (no hubo un reenvio a revision posterior). Se lee de la
+     * auditoria ('ficha.devuelta' / 'ficha.enviar_revision'): es la fuente
+     * inmutable del historial y evita una columna nueva.
+     *
+     * @return array{observaciones: string, fecha: string}|null
+     */
+    public function ultimaDevolucionVigente(string $fichaId): ?array
+    {
+        $row = $this->tenantQueryOne(
+            "SELECT evento, detalles_json, created_at
+               FROM auditoria
+              WHERE entidad_tipo = 'ficha'
+                AND entidad_id = :fid
+                AND evento IN ('ficha.devuelta', 'ficha.enviar_revision')
+              ORDER BY created_at DESC, id DESC
+              LIMIT 1",
+            ['fid' => $fichaId],
+        );
+
+        if ($row === null || (string) $row['evento'] !== 'ficha.devuelta') {
+            return null;
+        }
+
+        $detalles = json_decode((string) ($row['detalles_json'] ?? ''), true);
+        $observaciones = is_array($detalles) ? trim((string) ($detalles['observaciones'] ?? '')) : '';
+        if ($observaciones === '') {
+            return null;
+        }
+
+        return ['observaciones' => $observaciones, 'fecha' => (string) $row['created_at']];
+    }
+
+    /**
      * Busca fichas por hash de cédula (para detectar reingresos).
      *
      * @return list<array<string, mixed>>

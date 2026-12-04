@@ -957,6 +957,40 @@ class AspiranteRepository
         );
     }
 
+    /**
+     * Contacto de la persona duena de la ficha, solo si tiene cuenta de
+     * autoservicio activa (rol aspirante o guardia). Las fichas que registra el
+     * personal no tienen cuenta propia y no reciben avisos.
+     *
+     * @return array{email: string, nombres: string, es_aspirante: bool}|null
+     */
+    public function contactoAutoservicioDeFicha(string $fichaId): ?array
+    {
+        $row = $this->db->fetchOne(
+            "SELECT u.email, u.nombres,
+                    MAX(r.codigo = 'aspirante') AS es_aspirante
+               FROM fichas f
+               INNER JOIN usuarios u ON u.id = f.created_by
+               INNER JOIN usuarios_roles ur ON ur.usuario_id = u.id
+               INNER JOIN roles r ON r.id = ur.role_id
+              WHERE f.id = :fid
+                AND u.estado = 'activo'
+                AND r.codigo IN ('aspirante', 'guardia')
+              GROUP BY u.email, u.nombres",
+            ['fid' => $fichaId],
+        );
+
+        if ($row === null || trim((string) $row['email']) === '') {
+            return null;
+        }
+
+        return [
+            'email' => (string) $row['email'],
+            'nombres' => (string) $row['nombres'],
+            'es_aspirante' => (int) $row['es_aspirante'] === 1,
+        ];
+    }
+
     public function usuarioTieneRol(string $usuarioId, string $codigoRol): bool
     {
         return $this->db->fetchScalar(

@@ -6,6 +6,7 @@ namespace DigiSecure\Expediente\Controller;
 
 use DigiSecure\Expediente\Application\DescargarDocumentoService;
 use DigiSecure\Expediente\Application\RevisarDocumentoService;
+use DigiSecure\Aspirante\Application\NotificarAspiranteService;
 use DigiSecure\Expediente\Application\SubirDocumentoService;
 use DigiSecure\Expediente\Domain\Enum\EstadoDocumento;
 use DigiSecure\Expediente\Domain\Enum\EstadoExpediente;
@@ -42,6 +43,7 @@ final class ExpedienteController
         private readonly RevisarDocumentoService $revisarService,
         private readonly DescargarDocumentoService $descargarService,
         private readonly FlashBag $flash,
+        private readonly NotificarAspiranteService $avisos,
     ) {
     }
 
@@ -478,6 +480,10 @@ final class ExpedienteController
 
             $doc = $this->expRepo->findDocumentoById($docId);
             $expediente = $this->expRepo->findExpedienteById($doc['expediente_id']);
+            if ($accion === 'rechazar' && $expediente !== null) {
+                // Aviso por correo al aspirante/guardia (solo cuentas de autoservicio).
+                $this->avisos->documentoRechazado((string) $expediente['ficha_id'], (string) ($doc['tipo_nombre'] ?? 'Documento'), $observacion);
+            }
             $msg = $accion === 'aceptar'
                 ? 'Documento aceptado.'
                 : ($accion === 'rechazar' ? 'Documento rechazado.' : 'Revision registrada.');

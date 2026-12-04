@@ -32,6 +32,11 @@ $initials = mb_strtoupper(mb_substr($ficha['nombres'] ?? 'X', 0, 1) . mb_substr(
 $postulacion = isset($postulacion) && is_array($postulacion) ? $postulacion : null;
 $puedeReclutar = $postulacion !== null && $user->tienePermiso('aspirantes.gestionar');
 $urlPostulacion = $puedeReclutar ? $view->url('/reclutamiento/' . $postulacion['id']) : '';
+$puedeDevolver = $postulacion !== null
+    && !$user->esAutoservicio()
+    && $user->tienePermiso('guardias.editar')
+    && (string) ($ficha['estado'] ?? '') === 'EN_REVISION'
+    && !in_array($postulacion['estado'], ['descartado', 'contratado'], true);
 // Guardia contratado viendo su propia ficha desde su portal (solo lectura).
 $esPortalGuardia = $user->esGuardiaPortal();
 ?>
@@ -153,6 +158,31 @@ $esPortalGuardia = $user->esGuardiaPortal();
     </a>
     <?php endif ?>
 </div>
+<?php if ($puedeDevolver): ?>
+<details class="ds-card ds-devolver">
+    <summary>
+        <i class="bi bi-arrow-return-left"></i>
+        <span><strong>Devolver la ficha al aspirante</strong>
+            <span class="ds-cell-sub">El aspirante la envió a revisión<?= !empty($ficha['fecha_revision']) ? ' el ' . $e(date('d/m/Y', strtotime((string) $ficha['fecha_revision']) ?: time())) : '' ?>. Si falta o hay que corregir algo, devuélvela con tus observaciones.</span>
+        </span>
+    </summary>
+    <form method="post" action="<?= $view->url('/guardias/' . $fichaId . '/devolver') ?>" class="ds-devolver-form"
+          data-confirm
+          data-confirm-title="Devolver ficha al aspirante"
+          data-confirm-text="La ficha volverá a Borrador para que el aspirante la corrija. Recibirá un correo con tus observaciones."
+          data-confirm-type="warning"
+          data-confirm-button="Sí, devolver">
+        <input type="hidden" name="_token" value="<?= $e($csrfToken) ?>">
+        <label for="devolverObservaciones" class="form-label">Observaciones para el aspirante</label>
+        <textarea id="devolverObservaciones" name="observaciones" class="form-control" required minlength="10" maxlength="2000"
+                  placeholder="Ej.: Actualiza tu dirección de domicilio y agrega el teléfono de una referencia personal."></textarea>
+        <div class="ds-devolver-pie">
+            <span class="ds-cell-sub">El aspirante verá este texto en su ficha y en el correo. No incluyas datos sensibles.</span>
+            <button type="submit" class="ds-btn ds-btn-primary ds-btn-sm"><i class="bi bi-arrow-return-left"></i>Devolver al aspirante</button>
+        </div>
+    </form>
+</details>
+<?php endif ?>
 <?php endif ?>
 
 <?php if (!empty($incumplimientos)): ?>

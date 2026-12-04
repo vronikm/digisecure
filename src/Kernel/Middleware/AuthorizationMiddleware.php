@@ -111,7 +111,7 @@ final class AuthorizationMiddleware implements MiddlewareInterface
             'guardias.ver' => $path === '/guardias'
                 || \preg_match('#^/guardias/[A-Za-z0-9_-]+$#', $path) === 1
                 || \preg_match('#^/guardias/[A-Za-z0-9_-]+/(croquis|foto)$#', $path) === 1,
-            'guardias.editar' => \preg_match('#^/guardias/[A-Za-z0-9_-]+/editar$#', $path) === 1,
+            'guardias.editar' => \preg_match('#^/guardias/[A-Za-z0-9_-]+/(editar|revision)$#', $path) === 1,
             'expedientes.ver' => \preg_match('#^/guardias/[A-Za-z0-9_-]+/expediente$#', $path) === 1
                 || \preg_match('#^/expedientes/documento/[A-Za-z0-9_-]+$#', $path) === 1
                 || \preg_match('#^/expedientes/documento/[A-Za-z0-9_-]+/(descargar|ver)$#', $path) === 1,

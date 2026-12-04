@@ -6,6 +6,7 @@ namespace DigiSecure\Aspirante\Controller;
 
 use DigiSecure\Aspirante\Application\ActualizarAspiranteService;
 use DigiSecure\Aspirante\Application\GestionarAspirantesService;
+use DigiSecure\Aspirante\Application\NotificarAspiranteService;
 use DigiSecure\Aspirante\Infrastructure\AspiranteEventLogger;
 use DigiSecure\Aspirante\Infrastructure\AspiranteRepository;
 use DigiSecure\Aspirante\Infrastructure\VerificationMailer;
@@ -57,6 +58,7 @@ final class AspiranteAdminController
         private readonly VerificationMailer $mailer,
         private readonly AuditLogger $audit,
         private readonly Config $config,
+        private readonly NotificarAspiranteService $avisos,
     ) {
     }
 
@@ -343,7 +345,9 @@ final class AspiranteAdminController
 
         try {
             $this->service->contratar($id, $user->tenantId, $user->id, $request->clientIp());
-            $this->flash->success('Aspirante contratado: ahora consta como empleado en Guardias.');
+            $this->flash->success('Aspirante contratado: ahora consta como empleado en Guardias. ' . ($this->avisos->contratado($id)
+                ? 'Le enviamos un correo de bienvenida.'
+                : 'No se pudo enviar el correo de bienvenida; avísale por otro medio.'));
 
             $aspirante = $this->repo->findDetalle($id);
             $usuarioId = (string) ($aspirante['usuario_id'] ?? '');
@@ -365,7 +369,9 @@ final class AspiranteAdminController
 
         try {
             $this->service->rechazar($id, $motivo, $user->id, $request->clientIp());
-            $this->flash->success('Aspirante rechazado.');
+            $this->flash->success($this->avisos->postulacionCerrada($id)
+                ? 'Aspirante rechazado. Le avisamos por correo del cierre de su postulación.'
+                : 'Aspirante rechazado.');
         } catch (DomainException $e) {
             $this->flash->error($e->getMessage(), 'No se pudo rechazar al aspirante');
         }
