@@ -16,6 +16,9 @@ use DigiSecure\Security\Auth\Authenticator;
  *  - Hidrata el AuthenticatedUser desde la sesión
  *  - Lo inyecta como atributo del Request ('auth_user')
  *
+ * Si la cuenta dejo de estar activa (desactivada por un admin o aspirante
+ * descartado), la sesion se cierra en la siguiente sincronizacion (<= 2 min).
+ *
  * Si no hay sesión o no hay usuario:
  *  - Rutas públicas pasan sin user
  *  - Rutas protegidas se redirigen a /login
@@ -54,6 +57,12 @@ final class AuthenticationMiddleware implements MiddlewareInterface
 
         if ($user !== null) {
             $user = $this->authenticator->syncSessionUser($user);
+            if ($user->estado !== 'activo') {
+                $this->authenticator->logout($request->clientIp());
+                return $request->isAjax()
+                    ? Response::json(['error' => 'Sesion finalizada'], 401)
+                    : Response::redirect('/login');
+            }
             // Usuario autenticado: inyectar en request
             $request = $request->withAttribute('auth_user', $user);
             return $next->handle($request);

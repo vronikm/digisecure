@@ -52,6 +52,10 @@ final class AuthorizationMiddleware implements MiddlewareInterface
                 return $next->handle($request);
             }
 
+            if ($this->permitePortalGuardia($user, (string) $requiredPermission, $request->path)) {
+                return $next->handle($request);
+            }
+
             $this->audit->accesoProhibido($user->id, $requiredPermission, $request->clientIp());
 
             if ($request->isAjax()) {
@@ -75,6 +79,27 @@ final class AuthorizationMiddleware implements MiddlewareInterface
         };
     }
 
+    /**
+     * El guardia contratado no tiene permisos: solo ve su ficha (lectura) y
+     * su expediente, y carga renovaciones. La propiedad se valida en los
+     * controladores; aqui solo se acota que acciones puede pedir.
+     */
+    private function permitePortalGuardia(AuthenticatedUser $user, string $requiredPermission, string $path): bool
+    {
+        if (!$user->esGuardiaPortal()) {
+            return false;
+        }
+
+        return match ($requiredPermission) {
+            'guardias.ver' => \preg_match('#^/guardias/[A-Za-z0-9_-]+(/(croquis|foto))?$#', $path) === 1
+                && !\in_array($path, ['/guardias/crear', '/guardias/prefill'], true),
+            'expedientes.ver' => \preg_match('#^/guardias/[A-Za-z0-9_-]+/expediente$#', $path) === 1
+                || \preg_match('#^/expedientes/documento/[A-Za-z0-9_-]+(/(descargar|ver))?$#', $path) === 1,
+            'expedientes.cargar' => \preg_match('#^/expedientes/[A-Za-z0-9_-]+/documento/[A-Za-z0-9_-]+$#', $path) === 1,
+            default => false,
+        };
+    }
+
     private function permiteFlujoAspirante(AuthenticatedUser $user, string $requiredPermission, string $path): bool
     {
         if (!$user->esAspiranteGuardia()) {
@@ -89,7 +114,7 @@ final class AuthorizationMiddleware implements MiddlewareInterface
             'guardias.editar' => \preg_match('#^/guardias/[A-Za-z0-9_-]+/editar$#', $path) === 1,
             'expedientes.ver' => \preg_match('#^/guardias/[A-Za-z0-9_-]+/expediente$#', $path) === 1
                 || \preg_match('#^/expedientes/documento/[A-Za-z0-9_-]+$#', $path) === 1
-                || \preg_match('#^/expedientes/documento/[A-Za-z0-9_-]+/descargar$#', $path) === 1,
+                || \preg_match('#^/expedientes/documento/[A-Za-z0-9_-]+/(descargar|ver)$#', $path) === 1,
             'expedientes.cargar' => \preg_match('#^/expedientes/[A-Za-z0-9_-]+/documento/[A-Za-z0-9_-]+$#', $path) === 1,
             default => false,
         };

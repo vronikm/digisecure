@@ -32,6 +32,8 @@ $initials = mb_strtoupper(mb_substr($ficha['nombres'] ?? 'X', 0, 1) . mb_substr(
 $postulacion = isset($postulacion) && is_array($postulacion) ? $postulacion : null;
 $puedeReclutar = $postulacion !== null && $user->tienePermiso('aspirantes.gestionar');
 $urlPostulacion = $puedeReclutar ? $view->url('/reclutamiento/' . $postulacion['id']) : '';
+// Guardia contratado viendo su propia ficha desde su portal (solo lectura).
+$esPortalGuardia = $user->esGuardiaPortal();
 ?>
 
 <?php $view->section('title') ?>Ficha <?= $e($ficha['correlativo']) ?> - DigiSecure<?php $view->endSection() ?>
@@ -114,6 +116,8 @@ $urlPostulacion = $puedeReclutar ? $view->url('/reclutamiento/' . $postulacion['
 <?php if ($puedeReclutar): ?>
 <li class="breadcrumb-item"><a href="<?= $view->url('/reclutamiento') ?>">Reclutamiento</a></li>
 <li class="breadcrumb-item"><a href="<?= $urlPostulacion ?>"><?= $e(trim($postulacion['apellidos'] . ' ' . $postulacion['nombres'])) ?></a></li>
+<?php elseif ($esPortalGuardia): ?>
+<li class="breadcrumb-item"><a href="<?= $view->url('/mi-portal') ?>">Mi portal</a></li>
 <?php else: ?>
 <li class="breadcrumb-item"><a href="<?= $view->url('/guardias') ?>">Guardias</a></li>
 <?php endif ?>
@@ -121,6 +125,16 @@ $urlPostulacion = $puedeReclutar ? $view->url('/reclutamiento/' . $postulacion['
 <?php $view->endSection() ?>
 
 <?php $view->section('content') ?>
+
+<?php if ($esPortalGuardia): ?>
+<div class="ds-callout tone-info" role="status">
+    <i class="bi bi-info-circle"></i>
+    <div>
+        <strong>Esta es tu ficha de empleado</strong>
+        Es de solo lectura. Si algún dato cambió (dirección, teléfono, cuenta bancaria, cargas familiares), comunícalo a Talento Humano para que lo actualicen.
+    </div>
+</div>
+<?php endif ?>
 
 <?php if ($postulacion !== null): ?>
 <div class="ds-callout tone-info ds-callout-accion" role="status">
@@ -181,7 +195,7 @@ $urlPostulacion = $puedeReclutar ? $view->url('/reclutamiento/' . $postulacion['
         </div>
         <div style="display: flex; gap: .5rem; flex-wrap: wrap;">
             <a href="<?= $view->url('/guardias/' . $fichaId . '/expediente') ?>" class="ds-btn ds-btn-outline ds-btn-sm">
-                <i class="bi bi-folder2-open"></i>Ver expediente
+                <i class="bi bi-folder2-open"></i><?= $esPortalGuardia ? 'Mis documentos' : 'Ver expediente' ?>
             </a>
             <?php if ($user->tienePermiso('guardias.editar') && in_array($estado, [EstadoFicha::BORRADOR, EstadoFicha::EN_REVISION])): ?>
             <a href="<?= $view->url('/guardias/' . $fichaId . '/editar') ?>" class="ds-btn ds-btn-primary ds-btn-sm">
@@ -216,6 +230,7 @@ $urlPostulacion = $puedeReclutar ? $view->url('/reclutamiento/' . $postulacion['
                 </button>
             </form>
             <?php endif ?>
+            <?php if (!$esPortalGuardia): ?>
             <div class="dropdown">
                 <button class="ds-btn ds-btn-ghost ds-btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                     <i class="bi bi-file-earmark-pdf"></i>PDF
@@ -233,7 +248,8 @@ $urlPostulacion = $puedeReclutar ? $view->url('/reclutamiento/' . $postulacion['
                     </li>
                 </ul>
             </div>
-            <a href="<?= $view->url('/guardias') ?>" class="ds-btn ds-btn-ghost ds-btn-sm">
+            <?php endif ?>
+            <a href="<?= $view->url($esPortalGuardia ? '/mi-portal' : '/guardias') ?>" class="ds-btn ds-btn-ghost ds-btn-sm">
                 <i class="bi bi-arrow-left"></i>Volver
             </a>
         </div>

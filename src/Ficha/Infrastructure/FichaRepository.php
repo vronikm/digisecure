@@ -43,6 +43,25 @@ final class FichaRepository extends BaseRepository
     }
 
     /**
+     * Ficha vigente creada por el usuario (portal del guardia / aspirante).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findFichaDelUsuario(string $usuarioId): ?array
+    {
+        return $this->tenantQueryOne(
+            "SELECT id, correlativo, tipo_ficha, estado, nombres, apellidos, celular, email,
+                    fecha_emision, fecha_baja, foto_archivo_id, created_by
+               FROM fichas
+              WHERE created_by = :uid
+                AND estado <> 'ANULADA'
+              ORDER BY created_at DESC
+              LIMIT 1",
+            ['uid' => $usuarioId],
+        );
+    }
+
+    /**
      * Busca fichas por hash de cédula (para detectar reingresos).
      *
      * @return list<array<string, mixed>>

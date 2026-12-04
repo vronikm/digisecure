@@ -21,9 +21,11 @@ $docEstado = EstadoDocumento::from($doc['estado']);
 $esSegundaRevisionAceptado = $docEstado === EstadoDocumento::ACEPTADO;
 $puedeRevisar = in_array($docEstado, [EstadoDocumento::EN_REVISION, EstadoDocumento::RECHAZADO, EstadoDocumento::VENCIDO, EstadoDocumento::ACEPTADO], true);
 $puedeValidarDocumentos = $user->tienePermiso('expedientes.validar') || $user->tienePermiso('expedientes.revisar');
-$isAspirante = $user->esAspiranteGuardia();
-$fichaUrl = $isAspirante ? '/guardias/' . $fichaId . '/editar' : '/guardias/' . $fichaId;
-$guardiasLabel = $isAspirante ? 'Mi ficha' : 'Guardias';
+// Autoservicio = aspirante o guardia en su portal: solo ve y carga lo suyo.
+$isAspirante = $user->esAutoservicio();
+$fichaUrl = $user->esAspiranteGuardia() ? '/guardias/' . $fichaId . '/editar' : '/guardias/' . $fichaId;
+$guardiasLabel = $user->esGuardiaPortal() ? 'Mi portal' : ($isAspirante ? 'Mi ficha' : 'Guardias');
+$guardiasUrl = $user->esGuardiaPortal() ? '/mi-portal' : '/guardias';
 
 $docTone = match ($docEstado) {
     EstadoDocumento::PENDIENTE   => 'tone-muted',
@@ -63,7 +65,7 @@ $formatoTxt = match ($mime) {
 <?php $view->section('title') ?>Documento - <?= $e($doc['tipo_nombre']) ?><?php $view->endSection() ?>
 
 <?php $view->section('breadcrumb') ?>
-<li class="breadcrumb-item"><a href="<?= $view->url('/guardias') ?>"><?= $e($guardiasLabel) ?></a></li>
+<li class="breadcrumb-item"><a href="<?= $view->url($guardiasUrl) ?>"><?= $e($guardiasLabel) ?></a></li>
 <li class="breadcrumb-item"><a href="<?= $view->url($fichaUrl) ?>"><?= $e($ficha['correlativo']) ?></a></li>
 <li class="breadcrumb-item"><a href="<?= $view->url('/guardias/' . $fichaId . '/expediente') ?>">Expediente</a></li>
 <li class="breadcrumb-item active"><?= $e($doc['tipo_nombre']) ?></li>

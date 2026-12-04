@@ -458,7 +458,7 @@ final class ExpedienteController
         /** @var AuthenticatedUser $user */
         $user = $request->attribute('auth_user');
 
-        if ($user->esAspiranteGuardia()) {
+        if ($user->esAutoservicio()) {
             return $this->view->response('errors/403', [], 403);
         }
 
@@ -528,7 +528,7 @@ final class ExpedienteController
 
     private function puedeCargarBloqueB(AuthenticatedUser $user): bool
     {
-        if ($user->esAspiranteGuardia()) {
+        if ($user->esAutoservicio()) {
             return false;
         }
 
@@ -541,7 +541,7 @@ final class ExpedienteController
 
     private function puedeVerBloqueB(AuthenticatedUser $user): bool
     {
-        if ($user->esAspiranteGuardia()) {
+        if ($user->esAutoservicio()) {
             return false;
         }
 
@@ -605,7 +605,7 @@ final class ExpedienteController
      */
     private function aspirantePuedeAccederFicha(AuthenticatedUser $user, ?array $ficha): bool
     {
-        if (!$user->esAspiranteGuardia()) {
+        if (!$user->esAutoservicio()) {
             return true;
         }
 

@@ -12,6 +12,9 @@ namespace DigiSecure\Security\Auth;
  */
 final readonly class AuthenticatedUser
 {
+    /** Rol del guardia contratado: sin permisos, confinado a /mi-portal. */
+    public const ROL_GUARDIA = 'guardia';
+
     /**
      * @param list<string> $permisos  Códigos de permiso ("recurso.accion")
      * @param list<array{codigo: string, nombre: string}> $roles
@@ -74,6 +77,35 @@ final readonly class AuthenticatedUser
 
         $cargo = mb_strtolower(trim(preg_replace('/\s+/', ' ', $this->cargo) ?? ''), 'UTF-8');
         return $cargo === 'aspirante (guardia)';
+    }
+
+    /**
+     * Guardia contratado que entra a su portal: su UNICO rol es 'guardia'.
+     * Si un admin le asigna ademas otro rol (p.ej. supervisor), deja de estar
+     * confinado y usa la interfaz normal segun sus permisos.
+     */
+    public function esGuardiaPortal(): bool
+    {
+        if ($this->esAspiranteGuardia() || $this->roles === []) {
+            return false;
+        }
+
+        foreach ($this->roles as $rol) {
+            if ($rol['codigo'] !== self::ROL_GUARDIA) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Usuario de autoservicio (aspirante o guardia en su portal): solo puede
+     * ver y cargar lo suyo, nunca datos de otras personas.
+     */
+    public function esAutoservicio(): bool
+    {
+        return $this->esAspiranteGuardia() || $this->esGuardiaPortal();
     }
 
     public function rolPrincipal(): string

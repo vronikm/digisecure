@@ -96,6 +96,35 @@ final class AsignacionRepository extends BaseRepository
     }
 
     /**
+     * Asignaciones activas de un guardia con lo que necesita para presentarse
+     * al puesto (direccion, horario, contacto). Sin remuneracion ni notas
+     * internas: es la vista del propio guardia en su portal.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarActivasDelGuardia(string $fichaId): array
+    {
+        return $this->db->fetchAll(
+            'SELECT a.id, a.fecha_inicio, a.fecha_fin, a.rol_en_puesto,
+                    p.nombre AS puesto_nombre, p.codigo AS puesto_codigo, p.modalidad AS puesto_modalidad,
+                    p.direccion AS puesto_direccion, p.ciudad AS puesto_ciudad, p.provincia AS puesto_provincia,
+                    p.horario_descripcion AS puesto_horario, p.contacto_sitio AS puesto_contacto,
+                    p.telefono_sitio AS puesto_telefono, p.latitud AS puesto_latitud, p.longitud AS puesto_longitud,
+                    COALESCE(NULLIF(c.nombre_comercial, ""), c.razon_social) AS cliente_nombre
+             ' . self::FROM_JOINS . '
+             WHERE a.tenant_id = :__tenant_id
+               AND a.ficha_id = :fid
+               AND a.estado = "activa"
+               AND (a.fecha_fin IS NULL OR a.fecha_fin >= CURDATE())
+             ORDER BY a.fecha_inicio DESC',
+            [
+                '__tenant_id' => $this->tenantContext->requireTenantId(),
+                'fid' => $fichaId,
+            ],
+        );
+    }
+
+    /**
      * Asignaciones activas de un puesto (para mostrar en su detalle).
      * @return list<array<string, mixed>>
      */

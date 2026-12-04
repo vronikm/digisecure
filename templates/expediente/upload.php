@@ -36,9 +36,11 @@ for ($i = 1; $i <= $numeroDocumentos; $i++) {
 $todasLasRanurasAceptadas = $ranurasEditables === 0;
 $esBloqueB = (string) ($tipo['bloque'] ?? '') === 'B';
 $bloqueTone = $tipo['bloque'] === 'A' ? 'tone-info' : 'tone-warning';
-$isAspirante = $user->esAspiranteGuardia();
-$fichaUrl = $isAspirante ? '/guardias/' . $fichaId . '/editar' : '/guardias/' . $fichaId;
-$guardiasLabel = $isAspirante ? 'Mi ficha' : 'Guardias';
+// Autoservicio = aspirante o guardia en su portal: solo ve y carga lo suyo.
+$isAspirante = $user->esAutoservicio();
+$fichaUrl = $user->esAspiranteGuardia() ? '/guardias/' . $fichaId . '/editar' : '/guardias/' . $fichaId;
+$guardiasLabel = $user->esGuardiaPortal() ? 'Mi portal' : ($isAspirante ? 'Mi ficha' : 'Guardias');
+$guardiasUrl = $user->esGuardiaPortal() ? '/mi-portal' : '/guardias';
 $tieneVencimiento = (int) $tipo['tiene_vencimiento'] === 1;
 $diasVigencia = (int) ($tipo['dias_vigencia'] ?? 0);
 $primerDocumento = array_values($docsPorIndice)[0] ?? null;
@@ -57,7 +59,7 @@ $autoAceptaBloqueB = $esBloqueB && !$isAspirante;
 <?php $view->section('title') ?><?= $todasLasRanurasAceptadas ? 'Ver' : ($esReemplazo ? 'Reemplazar' : 'Subir') ?> documento - DigiSecure<?php $view->endSection() ?>
 
 <?php $view->section('breadcrumb') ?>
-<li class="breadcrumb-item"><a href="<?= $view->url('/guardias') ?>"><?= $e($guardiasLabel) ?></a></li>
+<li class="breadcrumb-item"><a href="<?= $view->url($guardiasUrl) ?>"><?= $e($guardiasLabel) ?></a></li>
 <li class="breadcrumb-item"><a href="<?= $view->url($fichaUrl) ?>"><?= $e($ficha['correlativo']) ?></a></li>
 <li class="breadcrumb-item"><a href="<?= $view->url('/guardias/' . $fichaId . '/expediente') ?>">Expediente</a></li>
 <li class="breadcrumb-item active"><?= $todasLasRanurasAceptadas ? 'Ver' : ($esReemplazo ? 'Reemplazar' : 'Subir') ?></li>

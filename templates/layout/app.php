@@ -42,8 +42,9 @@ if (!$user instanceof AuthenticatedUser) {
 $e = ViewRenderer::e(...);
 $pageTitle = $view->yieldSection('title', 'DigiSecure');
 $isGuardiaMenu = $user->esAspiranteGuardia();
-$homeUrl = $isGuardiaMenu ? '/guardias' : '/dashboard';
-$menuSearchPlaceholder = $isGuardiaMenu ? 'Buscar ficha o documento' : 'Buscar modulo o accion';
+$esPortalGuardia = $user->esGuardiaPortal();
+$homeUrl = $isGuardiaMenu ? '/guardias' : ($esPortalGuardia ? '/mi-portal' : '/dashboard');
+$menuSearchPlaceholder = ($isGuardiaMenu || $esPortalGuardia) ? 'Buscar ficha o documento' : 'Buscar modulo o accion';
 $menuPermisos = $user->permisos;
 if ($isGuardiaMenu) {
     $menuPermisos = array_values(array_unique(array_merge(
@@ -123,6 +124,20 @@ $menuSections = array_values(array_filter(
     static fn(array $section): bool => $section['items'] !== [],
 ));
 
+// Guardia contratado: menu fijo de su portal (sin modulos de la empresa).
+if ($esPortalGuardia) {
+    $menuSections = [[
+        'label' => 'Mi gestion',
+        'meta' => $sectionMetaMap['Mi gestion'],
+        'items' => [
+            new MenuItem(label: 'Mi portal', icon: 'bi-house-door', url: '/mi-portal', description: 'Pendientes, documentos y asignaciones'),
+            new MenuItem(label: 'Mi ficha', icon: 'bi-person-vcard', url: '/mi-portal/ficha', description: 'Tus datos registrados (solo lectura)', activeWhenPrefixes: ['/guardias/']),
+            new MenuItem(label: 'Mis documentos', icon: 'bi-folder2-open', url: '/mi-portal/documentos', description: 'Ver y renovar tu expediente', activeWhenPrefixes: ['/expedientes/']),
+            new MenuItem(label: 'Cambiar contraseña', icon: 'bi-key', url: '/perfil/password', description: 'Seguridad de tu cuenta'),
+        ],
+    ]];
+}
+
 $visibleModules = array_reduce(
     $menuSections,
     static fn(int $carry, array $section): int => $carry + count($section['items']),
@@ -170,7 +185,7 @@ $normalizeMenuSearch = static function (array $parts): string {
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    <link rel="stylesheet" href="<?= $view->url('/assets/css/ds-system.css') ?>?v=22.7">
+    <link rel="stylesheet" href="<?= $view->url('/assets/css/ds-system.css') ?>?v=22.8">
     <style>
         @keyframes dsMenuActivePulse {
             0% {

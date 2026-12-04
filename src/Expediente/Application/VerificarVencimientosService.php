@@ -325,37 +325,6 @@ final class VerificarVencimientosService
 
     private function recalcularProgreso(string $expedienteId): void
     {
-        $expediente = $this->repo->findExpedienteById($expedienteId);
-        if ($expediente === null) {
-            return;
-        }
-
-        $resumenA = $this->repo->resumenActivosByBloque($expedienteId, 'A');
-        $resumenB = $this->repo->resumenActivosByBloque($expedienteId, 'B');
-
-        $aceptadosA = $resumenA['aceptados'];
-        $aceptadosB = $resumenB['aceptados'];
-        $totalA = $resumenA['total'];
-        $totalB = $resumenB['total'];
-
-        $bloqueACompleto = $totalA > 0 && $aceptadosA >= $totalA;
-        $bloqueBCompleto = $totalB === 0 || $aceptadosB >= $totalB;
-
-        if ($bloqueACompleto && $bloqueBCompleto) {
-            $estado = 'COMPLETO';
-        } elseif ($bloqueACompleto) {
-            $estado = 'BLOQUE_A_COMPLETO';
-        } else {
-            $estado = 'INCOMPLETO';
-        }
-
-        $this->repo->updateExpediente($expedienteId, [
-            'bloque_a_total' => $totalA,
-            'bloque_a_aceptados' => $aceptadosA,
-            'bloque_b_total' => $totalB,
-            'bloque_b_aceptados' => $aceptadosB,
-            'bloque_b_desbloqueado' => $bloqueACompleto ? 1 : 0,
-            'estado' => $estado,
-        ]);
+        (new RecalcularProgresoExpediente($this->repo))->recalcular($expedienteId);
     }
 }

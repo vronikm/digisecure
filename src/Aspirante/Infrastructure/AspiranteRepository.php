@@ -787,6 +787,40 @@ class AspiranteRepository
     }
 
     /**
+     * Garantiza el rol del guardia contratado (portal del empleado) en el
+     * tenant. Sin permisos: el acceso lo acota GuardiaPortalGateMiddleware.
+     */
+    public function asegurarRolGuardia(string $tenantId, string $cuando): ?string
+    {
+        $codigo = \DigiSecure\Security\Auth\AuthenticatedUser::ROL_GUARDIA;
+        $roleId = $this->buscarRolId($codigo, $tenantId);
+        if ($roleId !== null) {
+            return $roleId;
+        }
+
+        $this->db->execute(
+            "INSERT INTO roles (id, tenant_id, codigo, nombre, descripcion, es_sistema, created_at, updated_at)
+             SELECT :id, :tid, :codigo, 'Guardia (portal del empleado)',
+                    'Acceso restringido: ve su ficha, su expediente y sus asignaciones; carga renovaciones de documentos',
+                    0, :ca, :ua
+               WHERE NOT EXISTS (
+                   SELECT 1 FROM roles WHERE BINARY tenant_id = BINARY :tid_lookup AND codigo = :codigo_lookup
+               )",
+            [
+                'id' => IdGenerator::ulid(),
+                'tid' => $tenantId,
+                'codigo' => $codigo,
+                'ca' => $cuando,
+                'ua' => $cuando,
+                'tid_lookup' => $tenantId,
+                'codigo_lookup' => $codigo,
+            ],
+        );
+
+        return $this->buscarRolId($codigo, $tenantId);
+    }
+
+    /**
      * Garantiza el rol restringido del aspirante dentro del tenant destino.
      */
     public function asegurarRolAspirante(string $tenantId, string $cuando): ?string
@@ -921,6 +955,19 @@ class AspiranteRepository
                 AND r.codigo = :codigo',
             ['uid' => $usuarioId, 'codigo' => $codigoRol],
         );
+    }
+
+    public function usuarioTieneRol(string $usuarioId, string $codigoRol): bool
+    {
+        return $this->db->fetchScalar(
+            'SELECT 1
+               FROM usuarios_roles ur
+               INNER JOIN roles r ON r.id = ur.role_id
+              WHERE ur.usuario_id = :uid
+                AND r.codigo = :codigo
+              LIMIT 1',
+            ['uid' => $usuarioId, 'codigo' => $codigoRol],
+        ) !== null;
     }
 
     public function actualizarEstadoUsuario(string $usuarioId, string $estado, string $cuando): void

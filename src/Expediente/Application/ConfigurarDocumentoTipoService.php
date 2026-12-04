@@ -16,14 +16,22 @@ use DigiSecure\Shared\Domain\DomainException;
  *   - Cambiar orden de presentación
  *
  * NO permite cambiar el código, nombre ni bloque (esos los define el sistema).
+ *
+ * Si el cambio altera lo exigido (activo, obligatorio, numero_documentos), se
+ * recalcula el avance de todos los expedientes del tenant para que Reclutamiento
+ * y la contratacion usen el total vigente.
  */
 final class ConfigurarDocumentoTipoService
 {
     private const FORMATOS_PERMITIDOS = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
 
+    /** Cambiar estos campos altera los totales exigidos en todos los expedientes. */
+    private const CAMPOS_QUE_CAMBIAN_TOTALES = ['activo', 'obligatorio', 'numero_documentos'];
+
     public function __construct(
         private readonly DocumentoTipoRepository $repo,
         private readonly AuditLogger $audit,
+        private readonly ?RecalcularProgresoExpediente $progreso = null,
     ) {
     }
 
@@ -84,6 +92,10 @@ final class ConfigurarDocumentoTipoService
         }
 
         $id = $this->repo->upsertOverride($codigo, $data);
+
+        if (array_intersect(array_keys($data), self::CAMPOS_QUE_CAMBIAN_TOTALES) !== []) {
+            $this->progreso?->recalcularTodos();
+        }
 
         $this->audit->log(
             'documento_tipo.configurado',
@@ -151,6 +163,10 @@ final class ConfigurarDocumentoTipoService
             'tamano_maximo_mb' => $tamanoMaximo,
             'activo' => (int) (bool) ($input['activo'] ?? true),
         ]);
+
+        if ((bool) ($input['obligatorio'] ?? false) && (bool) ($input['activo'] ?? true)) {
+            $this->progreso?->recalcularTodos();
+        }
 
         $this->audit->log(
             'documento_tipo.creado',

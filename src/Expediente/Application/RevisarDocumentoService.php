@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace DigiSecure\Expediente\Application;
 
 use DigiSecure\Expediente\Domain\Enum\EstadoDocumento;
-use DigiSecure\Expediente\Domain\Enum\EstadoExpediente;
 use DigiSecure\Expediente\Infrastructure\ExpedienteRepository;
 use DigiSecure\Security\Audit\AuditLogger;
 use DigiSecure\Shared\Domain\DomainException;
@@ -133,38 +132,6 @@ final class RevisarDocumentoService
 
     private function recalcularProgreso(string $expedienteId): void
     {
-        $expediente = $this->repo->findExpedienteById($expedienteId);
-        if ($expediente === null) {
-            return;
-        }
-
-        $resumenA = $this->repo->resumenActivosByBloque($expedienteId, 'A');
-        $resumenB = $this->repo->resumenActivosByBloque($expedienteId, 'B');
-
-        $aceptadosA = $resumenA['aceptados'];
-        $aceptadosB = $resumenB['aceptados'];
-        $totalA = $resumenA['total'];
-        $totalB = $resumenB['total'];
-
-        $bloqueACompleto = $totalA > 0 && $aceptadosA >= $totalA;
-        $bloqueBCompleto = $totalB === 0 || $aceptadosB >= $totalB;
-
-        // Determinar estado
-        if ($bloqueACompleto && $bloqueBCompleto) {
-            $estado = EstadoExpediente::COMPLETO;
-        } elseif ($bloqueACompleto) {
-            $estado = EstadoExpediente::BLOQUE_A_COMPLETO;
-        } else {
-            $estado = EstadoExpediente::INCOMPLETO;
-        }
-
-        $this->repo->updateExpediente($expedienteId, [
-            'bloque_a_aceptados' => $aceptadosA,
-            'bloque_b_aceptados' => $aceptadosB,
-            'bloque_a_total' => $totalA,
-            'bloque_b_total' => $totalB,
-            'bloque_b_desbloqueado' => $bloqueACompleto ? 1 : 0,
-            'estado' => $estado->value,
-        ]);
+        (new RecalcularProgresoExpediente($this->repo))->recalcular($expedienteId);
     }
 }

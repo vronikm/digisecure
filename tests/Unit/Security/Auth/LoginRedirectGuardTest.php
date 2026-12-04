@@ -34,7 +34,26 @@ final class LoginRedirectGuardTest extends TestCase
         self::assertSame('/expedientes/123', $guard->resolve('/expedientes/123', $user));
     }
 
-    private function user(): AuthenticatedUser
+    #[Test]
+    public function el_guardia_contratado_llega_a_su_portal(): void
+    {
+        $guard = new LoginRedirectGuard();
+        $guardia = $this->user([['codigo' => 'guardia', 'nombre' => 'Guardia']], []);
+
+        self::assertSame('/mi-portal', $guard->resolve('', $guardia));
+        self::assertSame('/mi-portal', $guard->resolve('/dashboard', $guardia));
+        self::assertSame('/mi-portal', $guard->resolve('/reclutamiento', $guardia));
+        self::assertSame('/mi-portal', $guard->resolve('/guardias/crear', $guardia));
+        self::assertSame('/mi-portal', $guard->resolve('/logout', $guardia));
+        self::assertSame('/guardias/abc/expediente', $guard->resolve('/guardias/abc/expediente', $guardia));
+        self::assertSame('/expedientes/documento/doc1', $guard->resolve('/expedientes/documento/doc1', $guardia));
+    }
+
+    /**
+     * @param list<array{codigo: string, nombre: string}>|null $roles
+     * @param list<string>|null $permisos
+     */
+    private function user(?array $roles = null, ?array $permisos = null): AuthenticatedUser
     {
         return new AuthenticatedUser(
             id: 'user-1',
@@ -46,8 +65,8 @@ final class LoginRedirectGuardTest extends TestCase
             estado: 'activo',
             tenantNombre: 'GEMESEG',
             tenantEstado: 'activo',
-            permisos: ['usuarios.read'],
-            roles: [['codigo' => 'operador', 'nombre' => 'Operador']],
+            permisos: $permisos ?? ['usuarios.read'],
+            roles: $roles ?? [['codigo' => 'operador', 'nombre' => 'Operador']],
         );
     }
 }

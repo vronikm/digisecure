@@ -1,6 +1,97 @@
 # DigiSecure — Changelog
 
-Estado actual: **Phase 18.1** · 37 migraciones · 151/151 tests verdes (PHP 8.3 y 8.5).
+Estado actual: **Phase 18.1** · 37 migraciones · 199/199 tests verdes.
+
+---
+
+## Portal del guardia contratado (2026-12-04)
+
+**Problema:** al contratarlo, el guardia quedaba sin rol (`REGISTRO_APROBACION_ROL` vacío) y solo veía una bienvenida. Darle un rol con `guardias.ver` no servía: vería las fichas de todos sus compañeros (datos LOPDP).
+
+**Solución:** rol `guardia` sin permisos, confinado a su propio portal, como el aspirante pero sin editar la ficha.
+
+1. **Rol:**
+   - `GestionarAspirantesService::contratar` asigna `guardia` cuando `REGISTRO_APROBACION_ROL` está vacío o no existe. Si la variable tiene un valor, se sigue respetando.
+   - El rol se crea solo en el tenant (`AspiranteRepository::asegurarRolGuardia`), así que no hay migración.
+   - Se asigna después de validar que el aspirante está listo para contratar.
+2. **Identidad:**
+   - `AuthenticatedUser::esGuardiaPortal()` es verdadero cuando su **único** rol es `guardia`. Si un admin le asigna otro rol (por ejemplo supervisor), usa la interfaz normal.
+   - `esAutoservicio()` (aspirante o guardia de portal) reemplaza a `esAspiranteGuardia()` en `ExpedienteController`: solo su ficha, sin Bloque B y sin revisar documentos.
+   - `FichaController` exige que la ficha sea suya.
+3. **Confinamiento:**
+   - `GuardiaPortalGateMiddleware` permite:
+     - `/mi-portal`, su ficha, foto y croquis;
+     - su expediente, el detalle, la descarga y el visor de sus documentos;
+     - el formulario de carga;
+     - `/perfil` y `/perfil/password`.
+   - Todo lo demás redirige a `/mi-portal`.
+   - `AuthorizationMiddleware::permitePortalGuardia` acota qué permisos implícitos puede pedir.
+   - Tras el login llega a `/mi-portal`, y `LoginRedirectGuard` descarta cualquier `return_to` ajeno.
+4. **Portada `/mi-portal`:**
+   - **Qué debes hacer:** documentos rechazados (con el motivo), vencidos y por vencer en 30 días, cada uno con "Cargar nuevo" o "Ver", y los documentos sin cargar.
+   - Progreso de documentos aceptados.
+   - **Mis puestos asignados:** dirección, horario, función, contacto, "Llamar al sitio" y "Cómo llegar". No muestra la remuneración ni las notas internas.
+   - Menú fijo: Mi portal, Mi ficha, Mis documentos, Cambiar contraseña.
+   - Versión para celular.
+   - `/mi-portal/ficha` y `/mi-portal/documentos` llevan a lo suyo sin exponer IDs.
+5. **Ficha y expediente en modo portal:**
+   - La ficha es de solo lectura (sin Editar ni PDF), con un aviso de que los cambios se piden a Talento Humano.
+   - La ruta de navegación es "Mi portal".
+   - El expediente invita a recargar los documentos rechazados o vencidos.
+6. **Código nuevo:**
+   - `Ficha\Application\ResumenPortalGuardiaService` con su regla pura `clasificarDocumentos`.
+   - `FichaRepository::findFichaDelUsuario`.
+   - `AsignacionRepository::listarActivasDelGuardia`.
+   - Estilos `.pg-*` en `ds-system.css` (v22.8).
+   - `.env.example` documenta `REGISTRO_APROBACION_ROL`.
+   - El portal vive en el módulo `Ficha` para no regenerar el autoload de `vendor/`, que va versionado.
+
+**Pruebas:**
+- 199 tests, 33 nuevos: `AuthenticatedUserTest`, `GuardiaPortalGateMiddlewareTest`, `ResumenPortalGuardiaServiceTest` y casos nuevos en `LoginRedirectGuardTest`.
+- QA de punta a punta en un entorno aislado:
+  - el admin contrata desde Reclutamiento y el usuario recibe el rol `guardia` sin permisos;
+  - el guardia llega a `/mi-portal` y ve sus 3 tareas y su puesto;
+  - reemplaza el documento rechazado, que pasa a "en revisión";
+  - `/dashboard`, `/guardias`, `/reclutamiento`, `/asignaciones`, `/usuarios`, `/expedientes` y "editar su ficha" lo devuelven al portal;
+  - la ficha, el expediente y los documentos de otra persona dan 404;
+  - en celular no hay desplazamiento horizontal y no hay errores de consola;
+  - el personal sigue igual y `/mi-portal` lo devuelve al dashboard.
+
+**Producción:** solo `git pull`. No hay cambios de base de datos; el rol se crea con la primera contratación.
+
+---
+
+## Flujo del aspirante: visor, descarte y contadores del Bloque A (2026-12-04)
+
+Correcciones que salieron de la revisión del flujo completo, del login a la contratación.
+
+1. **El aspirante no podía abrir sus documentos.**
+   - El visor (commit 1b98778) carga el archivo desde `/expedientes/documento/{id}/ver`, y esa ruta no estaba entre las permitidas al aspirante. El aspirante veía el error del visor.
+   - Se agregó a `AspiranteGateMiddleware` y a `AuthorizationMiddleware::permiteFlujoAspirante`.
+   - El controlador ya comprobaba que el documento fuera suyo.
+2. **Un aspirante descartado podía seguir entrando.**
+   - Al rechazar la postulación ahora también se desactiva su cuenta. Solo se desactivan cuentas con rol `aspirante`, nunca una del personal. Se hace en una transacción y queda en auditoría (`usuario_desactivado`).
+   - `AuthenticationMiddleware` cierra la sesión de cualquier cuenta que deje de estar activa en la siguiente sincronización (como máximo 2 minutos). Esto cubre también a los usuarios que desactiva un admin.
+   - El login responde "Tu cuenta no está activa".
+   - La confirmación de "Rechazar postulación" avisa que el aspirante perderá el acceso y que la acción no se puede deshacer.
+3. **Contadores del Bloque A desfasados ("0/25" cuando hoy se exigen 26).**
+   - Los contadores guardados solo se recalculaban al subir, revisar o vencer un documento. La configuración de tipos cambió el 18-11, después de las últimas subidas, y los contadores quedaron con el total anterior.
+   - **Riesgo:** la contratación validaba contra el total guardado, así que se podía contratar con documentos exigidos sin aceptar.
+   - Nueva clase `Expediente\Application\RecalcularProgresoExpediente`, única fuente del avance. Reemplaza las tres copias que había en Subir, Revisar y VerificarVencimientos.
+   - Se recalculan todos los expedientes del tenant al cambiar `activo`, `obligatorio` o `numero_documentos` de un tipo, y al crear un tipo obligatorio.
+   - `GestionarAspirantesService::contratar` recalcula antes de validar.
+   - Nuevo script `bin/recalcular-expedientes.php` (`--dry-run`, `--tenant=ID`), idempotente, para corregir los datos guardados. Localmente corrigió los 35 expedientes.
+4. Texto corregido: "admisibilidad" (decía "adminisibilidad").
+
+**Pruebas:**
+- 166 tests, 15 nuevos: `RecalcularProgresoExpedienteTest` y `AspiranteGateMiddlewareTest`.
+- PHPStan nivel 6 sin avisos nuevos.
+- QA de punta a punta en un entorno aislado, todo correcto:
+  - el aspirante abre el PDF en el visor y sigue confinado;
+  - contratar con 25/25 guardado y 0 aceptados reales queda bloqueado, y el contador pasa a 0/26;
+  - el descartado pierde la sesión abierta a los 2 minutos y no puede volver a entrar.
+
+**Producción:** después del `git pull`, ejecutar `php bin/recalcular-expedientes.php --dry-run` y luego `php bin/recalcular-expedientes.php`. No hay cambios de base de datos.
 
 ---
 

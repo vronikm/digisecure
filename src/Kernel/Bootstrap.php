@@ -538,6 +538,9 @@ final class Bootstrap
             static fn(Container $c) => new \DigiSecure\Expediente\Application\ConfigurarDocumentoTipoService(
                 $c->get(\DigiSecure\Expediente\Infrastructure\DocumentoTipoRepository::class),
                 $c->get(AuditLogger::class),
+                new \DigiSecure\Expediente\Application\RecalcularProgresoExpediente(
+                    $c->get(\DigiSecure\Expediente\Infrastructure\ExpedienteRepository::class),
+                ),
             ),
         );
 
@@ -632,6 +635,9 @@ final class Bootstrap
                 $c->get(PdoConnection::class),
                 $c->get(AuditLogger::class),
                 $c->get(Config::class)->string('registro.aprobacion_rol_codigo', ''),
+                new \DigiSecure\Expediente\Application\RecalcularProgresoExpediente(
+                    $c->get(\DigiSecure\Expediente\Infrastructure\ExpedienteRepository::class),
+                ),
             ),
         );
         // Canal de email compartido + mailers SÍNCRONOS para correos
@@ -697,6 +703,7 @@ final class Bootstrap
             CsrfMiddleware::class,
             AuthenticationMiddleware::class,
             \DigiSecure\Kernel\Middleware\AspiranteGateMiddleware::class,
+            \DigiSecure\Kernel\Middleware\GuardiaPortalGateMiddleware::class,
             LayoutContextMiddleware::class,
             TenantContextMiddleware::class,
             \DigiSecure\Kernel\Middleware\RouteResolverMiddleware::class,
@@ -843,6 +850,13 @@ final class Bootstrap
         // --- Rutas protegidas ---
         $router->post('/logout', [LogoutController::class, 'logout'], name: 'logout');
         $router->get('/dashboard', [DashboardController::class, 'index'], name: 'dashboard');
+
+        // Portal del guardia contratado (rol guardia). Sin permiso de ruta: el
+        // controlador resuelve la ficha del usuario en sesion y GuardiaPortalGate
+        // lo confina a estas rutas.
+        $router->get('/mi-portal', [\DigiSecure\Ficha\Controller\PortalGuardiaController::class, 'index'], name: 'portal.index');
+        $router->get('/mi-portal/ficha', [\DigiSecure\Ficha\Controller\PortalGuardiaController::class, 'ficha'], name: 'portal.ficha');
+        $router->get('/mi-portal/documentos', [\DigiSecure\Ficha\Controller\PortalGuardiaController::class, 'documentos'], name: 'portal.documentos');
 
         // Perfil de usuario
         $router->get('/perfil', [ProfileController::class, 'show'], name: 'perfil');

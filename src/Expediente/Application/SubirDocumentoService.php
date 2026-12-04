@@ -6,7 +6,6 @@ namespace DigiSecure\Expediente\Application;
 
 use DigiSecure\Aspirante\Infrastructure\AspiranteRepository;
 use DigiSecure\Expediente\Domain\Enum\EstadoDocumento;
-use DigiSecure\Expediente\Domain\Enum\EstadoExpediente;
 use DigiSecure\Expediente\Infrastructure\ExpedienteRepository;
 use DigiSecure\Security\Audit\AuditLogger;
 use DigiSecure\Shared\Domain\DomainException;
@@ -280,31 +279,7 @@ final class SubirDocumentoService
 
     private function recalcularProgreso(string $expedienteId): void
     {
-        $resumenA = $this->repo->resumenActivosByBloque($expedienteId, 'A');
-        $resumenB = $this->repo->resumenActivosByBloque($expedienteId, 'B');
-
-        $totalA = $resumenA['total'];
-        $totalB = $resumenB['total'];
-        $aceptadosA = $resumenA['aceptados'];
-        $aceptadosB = $resumenB['aceptados'];
-
-        $bloqueACompleto = $totalA > 0 && $aceptadosA >= $totalA;
-        $bloqueBCompleto = $totalB === 0 || $aceptadosB >= $totalB;
-
-        $estado = match (true) {
-            $bloqueACompleto && $bloqueBCompleto => EstadoExpediente::COMPLETO,
-            $bloqueACompleto => EstadoExpediente::BLOQUE_A_COMPLETO,
-            default => EstadoExpediente::INCOMPLETO,
-        };
-
-        $this->repo->updateExpediente($expedienteId, [
-            'bloque_a_total' => $totalA,
-            'bloque_a_aceptados' => $aceptadosA,
-            'bloque_b_total' => $totalB,
-            'bloque_b_aceptados' => $aceptadosB,
-            'bloque_b_desbloqueado' => $bloqueACompleto ? 1 : 0,
-            'estado' => $estado->value,
-        ]);
+        (new RecalcularProgresoExpediente($this->repo))->recalcular($expedienteId);
     }
 
     private function normalizarFecha(string $fecha, string $mensajeError): string

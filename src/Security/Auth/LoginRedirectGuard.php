@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DigiSecure\Security\Auth;
 
+use DigiSecure\Kernel\Middleware\GuardiaPortalGateMiddleware;
+
 /**
  * Valida y normaliza la ruta de retorno tras un login exitoso.
  *
@@ -15,7 +17,11 @@ final class LoginRedirectGuard
     public function resolve(string $returnTo, AuthenticatedUser $user): string
     {
         $candidate = trim($returnTo);
-        $default = $user->esAspiranteGuardia() ? '/guardias' : '/dashboard';
+        $default = match (true) {
+            $user->esAspiranteGuardia() => '/guardias',
+            $user->esGuardiaPortal() => GuardiaPortalGateMiddleware::INICIO,
+            default => '/dashboard',
+        };
 
         if ($candidate === '') {
             return $default;
@@ -51,6 +57,13 @@ final class LoginRedirectGuard
 
         if ($user->esAspiranteGuardia() && !str_starts_with($candidate, '/guardias') && !str_starts_with($candidate, '/expedientes/documento/')) {
             return $default;
+        }
+
+        if ($user->esGuardiaPortal()) {
+            $ruta = (string) (parse_url($candidate, PHP_URL_PATH) ?: '');
+            if ($ruta === '/logout' || !GuardiaPortalGateMiddleware::permitida($ruta)) {
+                return $default;
+            }
         }
 
         return $candidate;

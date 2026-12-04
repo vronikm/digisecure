@@ -966,13 +966,14 @@ final class FichaController
     }
 
     /**
-     * Para aspirantes, solo permite acceder a la ficha creada por su usuario.
+     * Aspirantes y guardias en su portal (autoservicio) solo acceden a la
+     * ficha creada por su usuario.
      *
      * @param array<string, mixed>|null $ficha
      */
     private function aspirantePuedeAccederFicha(AuthenticatedUser $user, ?array $ficha): bool
     {
-        if (!$user->esAspiranteGuardia()) {
+        if (!$user->esAutoservicio()) {
             return true;
         }
 
@@ -984,13 +985,22 @@ final class FichaController
             return true;
         }
 
+        if ($user->esGuardiaPortal()) {
+            return false;
+        }
+
         return $this->aspirantePuedeAccederFichaId($user, (string) ($ficha['id'] ?? ''));
     }
 
     private function aspirantePuedeAccederFichaId(AuthenticatedUser $user, string $fichaId): bool
     {
-        if (!$user->esAspiranteGuardia()) {
+        if (!$user->esAutoservicio()) {
             return true;
+        }
+
+        if ($user->esGuardiaPortal()) {
+            $ficha = $this->fichaRepo->findFichaById($fichaId);
+            return $ficha !== null && (string) ($ficha['created_by'] ?? '') === $user->id;
         }
 
         $ficha = $this->aspiranteFicha($user);

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace DigiSecure\Aspirante\Application;
 
 use DigiSecure\Aspirante\Infrastructure\AspiranteRepository;
+use DigiSecure\Expediente\Application\RecalcularProgresoExpediente;
 use DigiSecure\Infrastructure\Persistence\PdoConnection;
 use DigiSecure\Security\Audit\AuditLogger;
+use DigiSecure\Security\Auth\AuthenticatedUser;
 use DigiSecure\Shared\Domain\DomainException;
 use DigiSecure\Shared\Infrastructure\Clock;
 use DigiSecure\Shared\Infrastructure\IdGenerator;
@@ -16,10 +18,13 @@ use DigiSecure\Shared\Infrastructure\IdGenerator;
  *
  * Contratar promueve un `usuario` activo en el tenant operativo, reutilizando el
  * email + password_hash que el aspirante ya definio (asi puede iniciar sesion).
- * El rol asignado es configurable: por defecto NINGUNO (minimo privilegio) para
- * no exponer datos de la empresa a un postulante; un admin asigna el rol luego.
+ * El rol asignado es configurable (REGISTRO_APROBACION_ROL). Por defecto es
+ * 'guardia': sin permisos y confinado a su portal (/mi-portal), donde ve solo su
+ * ficha, su expediente y sus asignaciones. Un admin puede darle otro rol luego.
  *
- * Rechazar marca al aspirante como 'descartado' (con motivo opcional).
+ * Rechazar marca al aspirante como 'descartado' (con motivo opcional) y
+ * desactiva su cuenta: el descarte es definitivo y el aspirante no debe seguir
+ * entrando a cargar datos (AuthenticationMiddleware cierra su sesion abierta).
  *
  * Ambas operaciones son transaccionales y auditadas.
  */
@@ -30,6 +35,7 @@ final class GestionarAspirantesService
         private readonly PdoConnection $db,
         private readonly AuditLogger $audit,
         private readonly string $rolAprobacionCodigo = '',
+        private readonly ?RecalcularProgresoExpediente $progreso = null,
     ) {
     }
 
@@ -65,11 +71,17 @@ final class GestionarAspirantesService
         }
 
         $now = Clock::nowString();
-        $roleId = $this->rolAprobacionCodigo !== ''
-            ? $this->repo->buscarRolId($this->rolAprobacionCodigo, $tenantDestino)
-            : null;
         $usuarioExistente = ($a['usuario_id'] ?? null) !== null ? (string) $a['usuario_id'] : null;
         $this->validarListoParaContratacion($usuarioExistente);
+
+        $rolCodigo = $this->rolAprobacionCodigo;
+        $roleId = $rolCodigo !== '' ? $this->repo->buscarRolId($rolCodigo, $tenantDestino) : null;
+        if ($roleId === null) {
+            // Sin rol configurado (o inexistente): portal del guardia. Nunca
+            // dejar al contratado sin acceso.
+            $rolCodigo = AuthenticatedUser::ROL_GUARDIA;
+            $roleId = $this->repo->asegurarRolGuardia($tenantDestino, $now);
+        }
 
         if ($usuarioExistente !== null) {
             // PROMOVER: el aspirante ya validó su correo y tiene una cuenta
@@ -96,7 +108,7 @@ final class GestionarAspirantesService
                 $adminId,
                 'aspirante',
                 $aspiranteId,
-                detalles: ['usuario_id' => $usuarioExistente, 'accion' => 'promovido', 'tenant_destino' => $tenantDestino, 'rol' => $this->rolAprobacionCodigo ?: null],
+                detalles: ['usuario_id' => $usuarioExistente, 'accion' => 'promovido', 'tenant_destino' => $tenantDestino, 'rol' => $roleId !== null ? $rolCodigo : null],
                 ip: $ip,
             );
 
@@ -136,7 +148,7 @@ final class GestionarAspirantesService
             $adminId,
             'aspirante',
             $aspiranteId,
-            detalles: ['usuario_id' => $usuarioId, 'accion' => 'creado', 'rol' => $this->rolAprobacionCodigo ?: null],
+            detalles: ['usuario_id' => $usuarioId, 'accion' => 'creado', 'rol' => $roleId !== null ? $rolCodigo : null],
             ip: $ip,
         );
 
@@ -162,19 +174,27 @@ final class GestionarAspirantesService
         }
 
         $motivo = trim($motivo);
-        $this->repo->marcarDescartado(
-            $aspiranteId,
-            $motivo !== '' ? mb_substr($motivo, 0, 255) : null,
-            $adminId,
-            Clock::nowString(),
-        );
+        $usuarioId = (string) ($a['usuario_id'] ?? '');
+        $now = Clock::nowString();
+        $this->db->transactional(function () use ($aspiranteId, $motivo, $adminId, $usuarioId, $now): void {
+            $this->repo->marcarDescartado(
+                $aspiranteId,
+                $motivo !== '' ? mb_substr($motivo, 0, 255) : null,
+                $adminId,
+                $now,
+            );
+            // Solo cuentas restringidas de aspirante: nunca un usuario del personal.
+            if ($usuarioId !== '' && $this->repo->usuarioTieneRol($usuarioId, 'aspirante')) {
+                $this->repo->actualizarEstadoUsuario($usuarioId, 'inactivo', $now);
+            }
+        });
 
         $this->audit->log(
             'aspirante.descartado',
             $adminId,
             'aspirante',
             $aspiranteId,
-            detalles: ['motivo' => $motivo !== '' ? $motivo : null],
+            detalles: ['motivo' => $motivo !== '' ? $motivo : null, 'usuario_desactivado' => $usuarioId !== '' ? $usuarioId : null],
             nivel: 'warning',
             ip: $ip,
         );
@@ -200,10 +220,13 @@ final class GestionarAspirantesService
             throw new DomainException('No se puede contratar: el aspirante aun no tiene expediente documental.');
         }
 
-        $totalA = (int) ($expediente['bloque_a_total'] ?? 0);
-        $aceptadosA = (int) ($expediente['bloque_a_aceptados'] ?? 0);
+        // Los contadores guardados pueden estar desfasados si cambio la
+        // configuracion de tipos: se valida contra lo exigido hoy.
+        $vigente = $this->progreso?->recalcular((string) $expediente['id']);
+        $totalA = (int) ($vigente['bloque_a_total'] ?? $expediente['bloque_a_total'] ?? 0);
+        $aceptadosA = (int) ($vigente['bloque_a_aceptados'] ?? $expediente['bloque_a_aceptados'] ?? 0);
         if ($totalA <= 0 || $aceptadosA < $totalA) {
-            throw new DomainException('No se puede contratar: primero valida y acepta todos los documentos de adminisibilidad.');
+            throw new DomainException('No se puede contratar: primero valida y acepta todos los documentos de admisibilidad.');
         }
     }
 }

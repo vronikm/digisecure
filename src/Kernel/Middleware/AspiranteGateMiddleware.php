@@ -42,7 +42,7 @@ final class AspiranteGateMiddleware implements MiddlewareInterface
         '#^/guardias/[A-Za-z0-9_-]+/(croquis|foto)$#',
         '#^/expedientes/[A-Za-z0-9_-]+/documento/[A-Za-z0-9_-]+$#',
         '#^/expedientes/documento/[A-Za-z0-9_-]+$#',
-        '#^/expedientes/documento/[A-Za-z0-9_-]+/descargar$#',
+        '#^/expedientes/documento/[A-Za-z0-9_-]+/(descargar|ver)$#',
     ];
 
     public function process(Request $request, RequestHandlerInterface $next): Response

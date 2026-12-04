@@ -387,8 +387,8 @@ $puedeRechazar = !in_array($estado, ['aprobado', 'descartado', 'contratado'], tr
             <?php if ($puedeRechazar): ?>
             <form method="POST" action="<?= $view->url('/reclutamiento/' . $id . '/rechazar') ?>" id="rejectForm"
                   data-confirm
-                  data-confirm-title="Rechazar postulacion"
-                  data-confirm-text="La postulacion sera marcada como rechazada y quedara registrada en auditoria."
+                  data-confirm-title="Rechazar postulación"
+                  data-confirm-text="La postulación quedará rechazada y el aspirante ya no podrá ingresar al sistema. Esta acción queda registrada en auditoría y no se puede deshacer."
                   data-confirm-type="danger"
                   data-confirm-button="Si, rechazar">
                 <input type="hidden" name="_token" value="<?= $e($csrfToken) ?>">

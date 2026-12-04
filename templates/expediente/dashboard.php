@@ -17,9 +17,11 @@ $e = ViewRenderer::e(...);
 $estado = EstadoExpediente::from($expediente['estado']);
 $fichaId = $ficha['id'];
 $expId = $expediente['id'];
-$isAspirante = $user->esAspiranteGuardia();
-$fichaUrl = $isAspirante ? '/guardias/' . $fichaId . '/editar' : '/guardias/' . $fichaId;
-$guardiasLabel = $isAspirante ? 'Mi ficha' : 'Guardias';
+// Autoservicio = aspirante o guardia en su portal: solo ve y carga lo suyo.
+$isAspirante = $user->esAutoservicio();
+$fichaUrl = $user->esAspiranteGuardia() ? '/guardias/' . $fichaId . '/editar' : '/guardias/' . $fichaId;
+$guardiasLabel = $user->esGuardiaPortal() ? 'Mi portal' : ($isAspirante ? 'Mi ficha' : 'Guardias');
+$guardiasUrl = $user->esGuardiaPortal() ? '/mi-portal' : '/guardias';
 $mostrarBloqueB = (bool) ($mostrarBloqueB ?? false);
 
 $totalA = (int) $expediente['bloque_a_total'];
@@ -166,7 +168,7 @@ $docFechaVencimiento = static function (array $docs): ?DateTimeImmutable {
 <?php $view->section('title') ?>Expediente - <?= $e($ficha['correlativo']) ?><?php $view->endSection() ?>
 
 <?php $view->section('breadcrumb') ?>
-<li class="breadcrumb-item"><a href="<?= $view->url('/guardias') ?>"><?= $e($guardiasLabel) ?></a></li>
+<li class="breadcrumb-item"><a href="<?= $view->url($guardiasUrl) ?>"><?= $e($guardiasLabel) ?></a></li>
 <li class="breadcrumb-item"><a href="<?= $view->url($fichaUrl) ?>"><?= $e($ficha['correlativo']) ?></a></li>
 <li class="breadcrumb-item active">Expediente</li>
 <?php $view->endSection() ?>
@@ -193,8 +195,13 @@ $docFechaVencimiento = static function (array $docs): ?DateTimeImmutable {
 <div class="login-info" style="margin-bottom: 1.25rem;">
     <i class="bi bi-info-circle"></i>
     <div>
+        <?php if ($user->esGuardiaPortal()): ?>
+        <strong>Mantén tus documentos al día</strong>
+        Carga de nuevo los documentos rechazados o vencidos; Talento Humano los revisará. Los documentos aceptados quedan en solo lectura hasta que venzan.
+        <?php else: ?>
         <strong>Carga tus documentos digitales</strong>
         Puedes subir documentos y corregir los rechazados. Cuando un documento sea aceptado queda en solo lectura.
+        <?php endif ?>
     </div>
 </div>
 <?php else: ?>

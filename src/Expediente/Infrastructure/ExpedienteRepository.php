@@ -51,6 +51,19 @@ final class ExpedienteRepository extends BaseRepository
         );
     }
 
+    /**
+     * Contadores guardados de todos los expedientes del tenant (para recalcular).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listarProgresoGuardado(): array
+    {
+        return $this->tenantQuery(
+            'SELECT id, bloque_a_total, bloque_a_aceptados, bloque_b_total, bloque_b_aceptados, estado
+               FROM expedientes',
+        );
+    }
+
     public function findFichaOwnerById(string $fichaId): ?string
     {
         $tenantId = $this->tenantContext->requireTenantId();
